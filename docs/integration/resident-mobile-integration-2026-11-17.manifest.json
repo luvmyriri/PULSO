@@ -1,0 +1,491 @@
+{
+  "source_commit": "634e24e2e59a6527625701a3dda1993a09e5295a",
+  "baseline": "cbe1a467",
+  "records": [
+    {
+      "path": "PULSO-android",
+      "disposition": "excluded",
+      "reason": "Orphan gitlink is not a reproducible source dependency. Existing local directory is untouched."
+    },
+    {
+      "path": "backend/gemini_service.py",
+      "disposition": "adapted in prior backend increments",
+      "reason": "Keep authoritative workspace, head-32 repair, advisory screening and strengthened tests; do not import automatic uncertain-photo rejection.",
+      "source_sha256": "a16e63b7ecc42f3d2465b74cc1fadb471fba9cd0da97ea3fd2c4f4275741f661",
+      "integrated_sha256": "521f57ab82b729f0a39370f2384b224375df04d42bdcd328c25d0acb5e4b04c0"
+    },
+    {
+      "path": "backend/main.py",
+      "disposition": "adapted in prior backend increments",
+      "reason": "Keep authoritative workspace, head-32 repair, advisory screening and strengthened tests; do not import automatic uncertain-photo rejection.",
+      "source_sha256": "10a647b8ca0749f65d5a815ee2856d4c0149ef0f6029ac3ca8d9460070afc12f",
+      "integrated_sha256": "523383402197194e2cb6314721a7f538b0a4b997ead8b589f1b97f52dfcbd8eb"
+    },
+    {
+      "path": "backend/report_screening.py",
+      "disposition": "adapted in prior backend increments",
+      "reason": "Keep authoritative workspace, head-32 repair, advisory screening and strengthened tests; do not import automatic uncertain-photo rejection.",
+      "source_sha256": "8dde9686a393812931e138c456e2870b6404da23c657e0a13b2e29f1e8fe16aa",
+      "integrated_sha256": "1699e7d70d8d0beb526043b24f3fe453a2b67d054644dfdedc3e5a84f0f4b853"
+    },
+    {
+      "path": "backend/system_settings.py",
+      "disposition": "adapted in prior backend increments",
+      "reason": "Keep authoritative workspace, head-32 repair, advisory screening and strengthened tests; do not import automatic uncertain-photo rejection.",
+      "source_sha256": "7c8ab9bc352a483fd2f07868bfe967c77a51b2fd81b6bf7217cc4a17a87d063c",
+      "integrated_sha256": "77a7a6d773076f904e37bac4f057d9017b124c8ad0ab034f6a667c06fff714e3"
+    },
+    {
+      "path": "backend/tests/test_report_screening.py",
+      "disposition": "adapted in prior backend increments",
+      "reason": "Keep authoritative workspace, head-32 repair, advisory screening and strengthened tests; do not import automatic uncertain-photo rejection.",
+      "source_sha256": "9ef5d7f519e0d63ffec89bc7f20bc673eb93ef2ffce9f7f593ac3dba3f7feed7",
+      "integrated_sha256": "995d1094bbd51f327d21220bc4e87c6608d40fbba89675849e67732b3776226f"
+    },
+    {
+      "path": "docs/integration/mobile-report-entry-2026-11-15.md",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "84927320b8f60f752ee2c24cb2fc6c6f81e50de2aa182d324cb96b336d77286e",
+      "integrated_sha256": "8a05256e85a9e6fe4912fc1743d34fb3dc069c47fed10b81f2ddd6802033e411"
+    },
+    {
+      "path": "frontend/android/app/build.gradle",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "477a2c409631937c9b29eceea07235173fffe623b6af01c54c49c47c76cce9ef",
+      "integrated_sha256": "477a2c409631937c9b29eceea07235173fffe623b6af01c54c49c47c76cce9ef"
+    },
+    {
+      "path": "frontend/android/app/src/main/AndroidManifest.xml",
+      "disposition": "adapted",
+      "reason": "Keep new native update service/permissions; correct no-data boot/replacement intent filter.",
+      "source_sha256": "ceb60fd4b3681c7fcb707c5d04a64752e0ff29f2c9592d15d6ca800c476ddad0",
+      "integrated_sha256": "3d2ea880bfe7c6b39f36b702b8b17c5e0fe500c7936f9293b520c8e1e2890ea9"
+    },
+    {
+      "path": "frontend/android/app/src/main/java/ph/gov/caloocan/pulso/PulsoAppUpdatePlugin.java",
+      "disposition": "adapted",
+      "reason": "Keep native update taps/permission/monitor integration; use the same strict server-origin policy for downloads.",
+      "source_sha256": "3742274316a006cd3a3f2f392d61c010ecdcf42cebc4ffd01e1512040413c488",
+      "integrated_sha256": "97cf73d7a66a6e7d38aada9c57f7af76d7529a061c1cfa2c551bf450d1714ed9"
+    },
+    {
+      "path": "frontend/android/app/src/main/java/ph/gov/caloocan/pulso/PulsoUpdateJobService.java",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "1d83569fd84d7a59dcbe51a3ef5d0790b3433ec42192e1c76782386bce4638b5",
+      "integrated_sha256": "1d83569fd84d7a59dcbe51a3ef5d0790b3433ec42192e1c76782386bce4638b5"
+    },
+    {
+      "path": "frontend/android/app/src/main/java/ph/gov/caloocan/pulso/PulsoUpdateMonitor.java",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "6aa3ea36859b485c4454ba268115f29ee97e0f3cc4ad8f20f440e7e7c45f381c",
+      "integrated_sha256": "6aa3ea36859b485c4454ba268115f29ee97e0f3cc4ad8f20f440e7e7c45f381c"
+    },
+    {
+      "path": "frontend/android/app/src/main/java/ph/gov/caloocan/pulso/PulsoUpdateReceiver.java",
+      "disposition": "adapted",
+      "reason": "Restore jobs only for reboot/own package replacement; no unsupported first-install promise.",
+      "source_sha256": "2700f6be68281cbc686d7f093191f419199685fd1fd2297736314f3dacd625e7",
+      "integrated_sha256": "0a24c831e51191aa98900f4417c1d7ccb39bc0a5ee3419423eca6f97d331d492"
+    },
+    {
+      "path": "frontend/android/app/src/main/java/ph/gov/caloocan/pulso/UpdateReleasePolicy.java",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "54c9e7476d601b07554462352eb4a9e2ccd523168130e02e02be99bf5e1cf7c7",
+      "integrated_sha256": "54c9e7476d601b07554462352eb4a9e2ccd523168130e02e02be99bf5e1cf7c7"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/drawable/ic_pulso_notification.png",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "42176bc4ff23fe12412eb30012e13a457de707900411e6ae430170be8679eddb",
+      "integrated_sha256": "42176bc4ff23fe12412eb30012e13a457de707900411e6ae430170be8679eddb"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/values-fil/update_strings.xml",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "8a5f5dddebb3f4790ebc0dab70102a3a632b685f31fa150e027d5f1afcef1108",
+      "integrated_sha256": "8a5f5dddebb3f4790ebc0dab70102a3a632b685f31fa150e027d5f1afcef1108"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/values-v27/styles.xml",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "17ec0ae36cf2cf3b02eb22ecdb30845b364c2068a00efbf4edf6b10a4d3ac29d",
+      "integrated_sha256": "17ec0ae36cf2cf3b02eb22ecdb30845b364c2068a00efbf4edf6b10a4d3ac29d"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/values-v29/styles.xml",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "3c12ae808d9059f1e0fd61eccd9f655be65ca4004bebd9e59621bf861bc005fd",
+      "integrated_sha256": "3c12ae808d9059f1e0fd61eccd9f655be65ca4004bebd9e59621bf861bc005fd"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/values/strings.xml",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "75189792daf65ea4c349b3507e7868911dbb7584ebccb632fdb73860183373c9",
+      "integrated_sha256": "75189792daf65ea4c349b3507e7868911dbb7584ebccb632fdb73860183373c9"
+    },
+    {
+      "path": "frontend/android/app/src/main/res/values/styles.xml",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "8323a2faf0d3b1408948fe155ade3b0be24f36e741aab3e390e21288fb6f746a",
+      "integrated_sha256": "8323a2faf0d3b1408948fe155ade3b0be24f36e741aab3e390e21288fb6f746a"
+    },
+    {
+      "path": "frontend/android/app/src/test/java/ph/gov/caloocan/pulso/UpdateReleasePolicyTest.java",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "34322c2e527d34022b48f9d4a9defe446cd77b4cc84c16580ffd45c089070e05",
+      "integrated_sha256": "34322c2e527d34022b48f9d4a9defe446cd77b4cc84c16580ffd45c089070e05"
+    },
+    {
+      "path": "frontend/android/version.properties",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "6002db2aab48533ebc67b35b4ced0dab3092942c73b8463aacdc683a2fa304c1",
+      "integrated_sha256": "6002db2aab48533ebc67b35b4ced0dab3092942c73b8463aacdc683a2fa304c1"
+    },
+    {
+      "path": "frontend/src/components/IDCameraModal.jsx",
+      "disposition": "adapted",
+      "reason": "Adapt native insets/default frame/category context/controls; keep capture metadata outside image.",
+      "source_sha256": "d27de7ca6959521b84ae138567cd9d81300bc5fd7308c7d05bb7684e8a3850e2",
+      "integrated_sha256": "3c8c2a1483058da6ec7c072f79760a7cfff379641e04332df2c429e52a30f790"
+    },
+    {
+      "path": "frontend/src/components/QuickReportWizardModal.jsx",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "9299d4c5d8ab74985dac7df24d4793fcf56508532937ba0c6b2b2fa864b256a1",
+      "integrated_sha256": "6ff526be1787f5fdc4a877e1b9df0ab4efb0242f6eb1f55ff983c41a136d8f61"
+    },
+    {
+      "path": "frontend/src/components/camera/CameraTopBar.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "c69b8446a1e43fa720a48dc31edf33d4b5cd705d031c07718e07e76defbd7d5c",
+      "integrated_sha256": "c69b8446a1e43fa720a48dc31edf33d4b5cd705d031c07718e07e76defbd7d5c"
+    },
+    {
+      "path": "frontend/src/components/camera/CameraWatermark.jsx",
+      "disposition": "excluded",
+      "reason": "Exclude image-overlay component; retain original evidence and existing external capture-status rail.",
+      "source_sha256": "ab573d7847914030277f71f8ccabd78c7464e153f71755f91e1107d32dde575d"
+    },
+    {
+      "path": "frontend/src/components/camera/CameraZoomControls.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "27e97a26e58fcc3002a2763ef4296a9168b4855e0c7c65b9a5ceaddb49b118b0",
+      "integrated_sha256": "27e97a26e58fcc3002a2763ef4296a9168b4855e0c7c65b9a5ceaddb49b118b0"
+    },
+    {
+      "path": "frontend/src/components/camera/CaptureLocationStatus.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "01891adaa1b1a324f64e7a927e7e39a13bd1dd39ae787d71083b631c5d1c3f6c",
+      "integrated_sha256": "01891adaa1b1a324f64e7a927e7e39a13bd1dd39ae787d71083b631c5d1c3f6c"
+    },
+    {
+      "path": "frontend/src/components/camera/ShutterButton.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "11a63f18e02af46efc2849cef12e2a83586150b96a112f96d3263bc0414d7477",
+      "integrated_sha256": "11a63f18e02af46efc2849cef12e2a83586150b96a112f96d3263bc0414d7477"
+    },
+    {
+      "path": "frontend/src/components/camera/camera-ui.css",
+      "disposition": "excluded",
+      "reason": "Exclude image-overlay styling that would obscure evidence.",
+      "source_sha256": "13c2cc07db7296ed9ef093b4de63842a6bf2f5e2a79e08dc17cfbe864796357f"
+    },
+    {
+      "path": "frontend/src/components/landing/PwaModal.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "24fae8902817a28a859e9dbb1f797ab61370c23f9e8444191ff77851c290849c",
+      "integrated_sha256": "24fae8902817a28a859e9dbb1f797ab61370c23f9e8444191ff77851c290849c"
+    },
+    {
+      "path": "frontend/src/components/landing/useMobileInstallLink.js",
+      "disposition": "adapted",
+      "reason": "Validate metadata from the selected LAN host; invalidate links after host changes.",
+      "source_sha256": "af01f476b46cfe6fc3675eaf174db178c4837ccdf678d7793066c26b5f58c556",
+      "integrated_sha256": "07d54485e1d04e836fc6eb6baa858d8254921e8ed64dde105dd6bcea70198a1d"
+    },
+    {
+      "path": "frontend/src/components/maps/LocationAddressPanel.jsx",
+      "disposition": "retained baseline",
+      "reason": "Retain explicit lookup-unavailable state and existing address/coordinate fallback.",
+      "source_sha256": "4515ed011fc07a0df4c94d8d0b37ffdaea19f4b41d6676d3760e61313391fb79",
+      "integrated_sha256": "74f7879901995364de3bd424804bea025f8eb3514776f061bd0b9a5947662b87"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeAndroidShell.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "c70dcc85748a4cc5c1fdf882eb253333a7734659fa4afa2d8cb8f3c02a603f7b",
+      "integrated_sha256": "c70dcc85748a4cc5c1fdf882eb253333a7734659fa4afa2d8cb8f3c02a603f7b"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeAppGuide.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "67d3894fd79a7812875bd75d33435c33ffa576c25ebd1dde2ba3ec1e6bcd9fa9",
+      "integrated_sha256": "67d3894fd79a7812875bd75d33435c33ffa576c25ebd1dde2ba3ec1e6bcd9fa9"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeAppHeader.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "60b8d9b734b780b696f4d1fcda1b02846d3f101ac7c940d32a6739515e52a988",
+      "integrated_sha256": "60b8d9b734b780b696f4d1fcda1b02846d3f101ac7c940d32a6739515e52a988"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeAppUpdateButton.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "8d78dd5e80ac45ddb90ed9b8fc3a8cd6c138ea0b65ecd58ecaa8db19119fe6ce",
+      "integrated_sha256": "8d78dd5e80ac45ddb90ed9b8fc3a8cd6c138ea0b65ecd58ecaa8db19119fe6ce"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeBottomSheet.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "ae6caecc4db398d3e609c56bc85d251426a692bf5bfc82c0b2e0235fe8d21d51",
+      "integrated_sha256": "ae6caecc4db398d3e609c56bc85d251426a692bf5bfc82c0b2e0235fe8d21d51"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeGuestReportSheet.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "808e3a68b976979d48fcd357943afe0a9d4deb7e4f86cdb8a067c4145c52df1a",
+      "integrated_sha256": "808e3a68b976979d48fcd357943afe0a9d4deb7e4f86cdb8a067c4145c52df1a"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeResidentLanding.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "5cf81a470105008faf8448f54852bdb44dc327cfbd306e07244671beab4de358",
+      "integrated_sha256": "5cf81a470105008faf8448f54852bdb44dc327cfbd306e07244671beab4de358"
+    },
+    {
+      "path": "frontend/src/components/mobile/NativeUpdateNotifications.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "f76fa562963d241413941c04a1df8ad1ba69cb1ca0ac35dabafb2c6623e0316e",
+      "integrated_sha256": "f76fa562963d241413941c04a1df8ad1ba69cb1ca0ac35dabafb2c6623e0316e"
+    },
+    {
+      "path": "frontend/src/components/mobile/native-app-guide.css",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "4dec39d2d084a6bbfc931c5c67cf8a71a43aecd0ff10e69ac11088ef2fff059e",
+      "integrated_sha256": "4dec39d2d084a6bbfc931c5c67cf8a71a43aecd0ff10e69ac11088ef2fff059e"
+    },
+    {
+      "path": "frontend/src/components/mobile/native-guest-report-sheet.css",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "3e1a49a69a99dfb6b11e4a3292ace94fca4ac02de048f358a188ebe4e7ee7fdc",
+      "integrated_sha256": "3e1a49a69a99dfb6b11e4a3292ace94fca4ac02de048f358a188ebe4e7ee7fdc"
+    },
+    {
+      "path": "frontend/src/components/mobile/native-resident-landing.css",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "6e388aa903bdb8bbd5381293438137c59e43c3d50b06191224e93b3c905fa1f7",
+      "integrated_sha256": "6e388aa903bdb8bbd5381293438137c59e43c3d50b06191224e93b3c905fa1f7"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/LocationAccuracyBadge.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "267a8bae8283458bc775f176cfd2d49cd27c8b05d6364e378bd021d314d10c3e",
+      "integrated_sha256": "267a8bae8283458bc775f176cfd2d49cd27c8b05d6364e378bd021d314d10c3e"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/ReportScreeningNotice.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "0369769b1a725efc83b2f018d816186d398f0f55c9cde5f0d62e8e458be2615b",
+      "integrated_sha256": "0369769b1a725efc83b2f018d816186d398f0f55c9cde5f0d62e8e458be2615b"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/ResidentDraftStatus.jsx",
+      "disposition": "retained baseline",
+      "reason": "Preserve unsent/saved-device draft and recovery messages.",
+      "source_sha256": "fc1013753e5bb25c7edfb33662aec7d30567af1f755589ae1c52ce924ea2e64d",
+      "integrated_sha256": "674d8ef3738ce36709033842c35b222760ad61639aa21d67e082bcfce7da5c6a"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/Step2CameraLocation.jsx",
+      "disposition": "adapted",
+      "reason": "Keep optional correction and explicit lookup status; add accurate badges and selected-category context.",
+      "source_sha256": "24578afe4ef8ebf92930c9e8335e6ca4323564e06e3496d46073aef703ec7465",
+      "integrated_sha256": "ad6dc604b3b9eca37c2cd1960c1f404242a74a76fb03d3495507b076a6a16416"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/Step3EvidenceUpload.jsx",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "6cb4c2d7098831dec067c6ed62d4bdea1d7f4dfb0b4de907bc05e6f42582e59b",
+      "integrated_sha256": "c0751e5c4baf945f55bfdbca3ce18027eb547c2240fdfa5eae286213f4f602d6"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/WizardCardFooter.jsx",
+      "disposition": "retained baseline",
+      "reason": "Preserve unsubmitted/final-review notices on native and web.",
+      "source_sha256": "39fd7e627eaa78cbd65f6fc41b116d09795c9dd4e5d078b6f37f438471ae474a",
+      "integrated_sha256": "d5f2695165920eb7fd342a4857cfc11afa58d3751251b3acf323448c398b7cab"
+    },
+    {
+      "path": "frontend/src/index.css",
+      "disposition": "retained baseline",
+      "reason": "Keep baseline imports; excluded overlay CSS is not shipped.",
+      "source_sha256": "e8c155d43040b43c78d1e34e1df74d3a5a96a3b34b5e9f6c40561b9fdddcd5b2",
+      "integrated_sha256": "6500b7d412dcc99bb212982a3242a4e17f4eac775f8bc46e3bb9e02b887c0122"
+    },
+    {
+      "path": "frontend/src/locales/en.json",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "20803123015176d42884e7025837f4c62db3dc260b680d874f3972aa86868268",
+      "integrated_sha256": "af2f1048030e610c79b12683c72db2e8b530aa73412cd9fae1a30c56a14d18ed"
+    },
+    {
+      "path": "frontend/src/locales/tl.json",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "5126331e7efaa91cb65480bee5ec69d7d5f4eee9ac7849a5f89df08d5e6df3b7",
+      "integrated_sha256": "241d46326c2b5e9b848169e3c8a696f4801bda0179a23975a69d9c4083265713"
+    },
+    {
+      "path": "frontend/src/pages/Login.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "11793456eef843c24d421b37edd871e8c7ed74905f1c8c845b4d2c4b6af87511",
+      "integrated_sha256": "11793456eef843c24d421b37edd871e8c7ed74905f1c8c845b4d2c4b6af87511"
+    },
+    {
+      "path": "frontend/src/pages/ReportWizardPage.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "aa2893fcf8118027d39ce8f860044b40edb144e32d1c7dc32666690b0f2c29af",
+      "integrated_sha256": "aa2893fcf8118027d39ce8f860044b40edb144e32d1c7dc32666690b0f2c29af"
+    },
+    {
+      "path": "frontend/src/utils/__tests__/reportScreening.test.mjs",
+      "disposition": "adapted",
+      "reason": "Retain uncertain-photo fallback and add new scene/category-context coverage.",
+      "source_sha256": "84385e2015cda8705fa1296edf57f6357a6b0576a87050c0069b8990966c3c4c",
+      "integrated_sha256": "c95200d2b37c2fc6f7ecd4417f31b66b31fcc56c2d5d62069971cc2a3a32b4fb"
+    },
+    {
+      "path": "frontend/src/utils/nativeSystemBars.js",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "434473c18ba69c20bece2ded8f3c2ce95d132f7cc00824b26dbb91aa32ad3db3",
+      "integrated_sha256": "434473c18ba69c20bece2ded8f3c2ce95d132f7cc00824b26dbb91aa32ad3db3"
+    },
+    {
+      "path": "frontend/src/utils/reportScreening.js",
+      "disposition": "adapted",
+      "reason": "Retain advisory AI decisions, prevent auto-advance on new warning signals, send separate category labels.",
+      "source_sha256": "fdd248c8ad47f339c12092f4d5834d27026f677a548bc53b63f0ff24f4e2a318",
+      "integrated_sha256": "9b9dd5ecc3a4d734ad5bb1dcf0a80201a514d4456e0f424d3eb2c73923bd6167"
+    },
+    {
+      "path": "frontend/src/utils/reportWizardValidation.js",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "b816dd93ad92ea42ebb6adb145d850d042d683314220c867d98cf3622fe4c4c7",
+      "integrated_sha256": "b816dd93ad92ea42ebb6adb145d850d042d683314220c867d98cf3622fe4c4c7"
+    },
+    {
+      "path": "frontend/tests/camera-watermark.browser.mjs",
+      "disposition": "excluded",
+      "reason": "Replace incompatible overlay expectations with real camera/provenance/no-burned-text acceptance.",
+      "source_sha256": "8be2ad47a9a03629187bd387cd326f5f1330507a251eae4c9ea783b1dc712348"
+    },
+    {
+      "path": "frontend/tests/fixtures/native-report-entry.jsx",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "baac4e7c07fd3fc1fccf7cdc20bee350ebd27d56cfa49bdc0b37e71c62e38991",
+      "integrated_sha256": "baac4e7c07fd3fc1fccf7cdc20bee350ebd27d56cfa49bdc0b37e71c62e38991"
+    },
+    {
+      "path": "frontend/tests/lan-download.browser.mjs",
+      "disposition": "adapted",
+      "reason": "Replace teammate-specific live-network checks with hermetic landing/download fixtures.",
+      "source_sha256": "1694524ba817257398959a3f99896b279fc2be754e6049e7513511aa1e969ed7",
+      "integrated_sha256": "c612695528462d2fd036c14f0a8939af3f49f0f22dab7ccf5a3b0c3bc3ecec63"
+    },
+    {
+      "path": "frontend/tests/location-privacy.browser.mjs",
+      "disposition": "retained baseline",
+      "reason": "Retain address-failure visibility and public privacy regression contract.",
+      "source_sha256": "296d7fb1836c605c42f9436f022854ec76b92627768608d55d827ab7971c3f46",
+      "integrated_sha256": "b1cd5a2214f5a3fd7e214da24f047be1005a2114f150b1cde3f04b58e29b6570"
+    },
+    {
+      "path": "frontend/tests/location-privacy.test.mjs",
+      "disposition": "retained baseline",
+      "reason": "Retain tests for lookup failures rather than hiding unavailable state.",
+      "source_sha256": "ff61cf81b4a6973ad3b30cc8516fb33fc7042fb7914c056f1c4f6ab10b7fdfb4",
+      "integrated_sha256": "e2a9eac008e35a7c8d7a768ccf1b23b829b7edb046da844dc7aeb961f7b68d97"
+    },
+    {
+      "path": "frontend/tests/native-report-entry.browser.mjs",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "9a66b3dd7be355769ecbb92a9f5c4553ec3f00ce02c428b40b957b3484f35e57",
+      "integrated_sha256": "a29cb0af4eab951b14ba1436a3f0c7bbdc3e13935e6c8bcde88f5a89c157b60e"
+    },
+    {
+      "path": "frontend/tests/native-report-entry.html",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "56c3365744249e9a6bcdf6056edfffa4788f6b52d0a6743662a18e261c396066",
+      "integrated_sha256": "56c3365744249e9a6bcdf6056edfffa4788f6b52d0a6743662a18e261c396066"
+    },
+    {
+      "path": "frontend/tests/native-responsive.browser.mjs",
+      "disposition": "adopted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "f08fd90a34d27b7357a3ca9513b72d4496982cb4b9e758b8dba8d84e35a519e2",
+      "integrated_sha256": "f08fd90a34d27b7357a3ca9513b72d4496982cb4b9e758b8dba8d84e35a519e2"
+    },
+    {
+      "path": "frontend/tests/native-tracking-ui.test.mjs",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "c430a6a588b5428d9271792ce744884ea031134f0c8bb2c28af44f8ff9928bc6",
+      "integrated_sha256": "916207643714369756707b80a07c1169443a16ef6dfb85ad14ac4bd30113b3e0"
+    },
+    {
+      "path": "frontend/tests/native-update-notifications.browser.mjs",
+      "disposition": "adapted",
+      "reason": "Reconciled existing native/resident behavior, accessibility, localization or build resources; no new product scope.",
+      "source_sha256": "b70d420de9d3a7ab9a2d4879ca5ec2d7353017a81d56c3308e6f77d94407fd5e",
+      "integrated_sha256": "238c8e6a500ac1e5d5a546bea4d1f62a81d0bb86df5e29acb0415a9821d6bae6"
+    },
+    {
+      "path": "frontend/tests/relogic-screening.browser.mjs",
+      "disposition": "adapted",
+      "reason": "Retain reviewable screen/scope cases; use automatic JSX for integrated components.",
+      "source_sha256": "48803dce65df57e98a6ccdaab759bb545f0b353ac793621a4a01d6cfd9a55349",
+      "integrated_sha256": "8d249695eeb88d242f84e26e04287f4cc2f0766420de59bd73d8347c45a35928"
+    }
+  ]
+}

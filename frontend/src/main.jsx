@@ -4,6 +4,8 @@ import '@fontsource-variable/inter'
 import './index.css'
 import App from './App.jsx'
 import './styles/government-surfaces.css'
+import './styles/government-dashboards.css'
+import './styles/government-motion.css'
 import './i18n'
 import { isNativeAndroid } from './utils/appContext'
 

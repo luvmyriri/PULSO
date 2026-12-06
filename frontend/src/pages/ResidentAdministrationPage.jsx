@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
-import { GovWorkspace, GovButton, GovSearch, GovSelect, GovTabs, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate } from '../components/government/GovWorkspace';
+import { GovWorkspace, GovSearch, GovSelect, GovTabs, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate } from '../components/government/GovWorkspace';
 import { AdministrationTabs } from './StaffAdministrationPage';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
 
@@ -21,7 +20,7 @@ export default function ResidentAdministrationPage() {
     const trigger=useRef(null);
     function change(key,value){setParams(current=>{const next=new URLSearchParams(current);value&&value!=='all'?next.set(key,value):next.delete(key);if(['res_search','res_status','res_ver'].includes(key))next.delete('res_page');return next;},{replace:key==='res_search'});}
     function close(){change('resident','');requestAnimationFrame(()=>trigger.current?.focus());}
-    return <GovWorkspace title="Resident accounts" description="Account access, identity review records and contact confirmation." actions={<><GovSearch value={search} onChange={value=>change('res_search',value)} placeholder="Search name, email or resident reference"/><GovButton onClick={records.reload} disabled={records.loading}><RefreshCw size={15}/> Refresh</GovButton></>}>
+    return <GovWorkspace title="Resident accounts" description="Account access, identity review records and contact confirmation." onRefresh={records.reload} refreshing={records.loading} actions={<GovSearch value={search} onChange={value=>change('res_search',value)} placeholder="Search name, email or resident reference"/>}>
         <AdministrationTabs value="residents" access={access.data}/>
         <div className="gov-summary-line"><GovSelect label="Account access" value={status} onChange={value=>change('res_status',value)} options={[{value:'all',label:'All accounts'},...STATUS.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}))]}/><GovSelect label="Identity review" value={identity} onChange={value=>change('res_ver',value)} options={[{value:'all',label:'All review states'},...IDENTITY.map(value=>({value,label:value==='N/A'?'Not recorded':value}))]}/>{records.data&&<span>{records.data.total} matching accounts</span>}</div>
         <GovState loading={records.loading&&!records.data} error={records.error||access.error} onRetry={()=>{records.reload();access.reload();}}/>

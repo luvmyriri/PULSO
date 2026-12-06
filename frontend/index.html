@@ -55,15 +55,14 @@
           meta.setAttribute('content', color);
         });
 
-        // Keep the first HTML paint aligned with the React loading screen.
-        var link = document.createElement('link');
-        link.rel = 'preload';
-        link.as = 'image';
-        link.href = '/pulso-loading-mark.png';
-        document.head.appendChild(link);
-
-        // Check if cold-start of installed mobile app
-        if (isStandalone && !sessionStorage.getItem('pulso_session_started')) {
+        // The installed resident entry uses the cold-start splash.
+        var isGovernment = /^\/gov(?:\/|$)/.test(window.location.pathname);
+        if (!isGovernment && isStandalone && !sessionStorage.getItem('pulso_session_started')) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.href = '/pulso-loading-mark.png';
+          document.head.appendChild(link);
           window.__pulsoInitialSplashActive = true;
         }
       } catch (e) {}

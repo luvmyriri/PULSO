@@ -1,5 +1,14 @@
 import { isIP } from 'node:net';
 
+export function androidPublicBuildValue(value) {
+  const text = value.trim();
+  const first = text[0];
+  if (text.length >= 2 && (first === '"' || first === "'") && text.at(-1) === first) {
+    return text.slice(1, -1);
+  }
+  return text;
+}
+
 export function privateIpv4(host) {
   if (isIP(host) !== 4) return false;
   const [first, second] = host.split('.').map(Number);

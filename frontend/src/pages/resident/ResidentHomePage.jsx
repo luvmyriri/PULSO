@@ -22,8 +22,8 @@ const RightSidebar = ({
                             <ShieldCheck size={20} className="text-emerald-500" />
                         </div>
                         <div>
-                            <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">Registered Citizen</h4>
-                            <p className="text-[10px] text-slate-400 font-medium">Verified Resident</p>
+                            <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">{t('onboarding.residentAccount')}</h4>
+                            {user.accountConfirmed && <p className="text-xs text-slate-600 dark:text-slate-300">{t('onboarding.accountConfirmed')}</p>}
                         </div>
                     </div>
                     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40">

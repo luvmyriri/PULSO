@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from collections import Counter
@@ -46,6 +46,32 @@ class RoutingAreaDecision(BaseModel):
     expected_version: int = Field(...,ge=1)
     barangay_id: int = Field(...,ge=1)
     reason: str = Field(...,min_length=10,max_length=2000)
+
+
+@router.post('/{report_id}/reopen')
+def reopen_report(report_id:int,payload:IntakeHandoff,
+        idempotency_key: str | None = Header(None,alias='Idempotency-Key'),
+        db:Session=Depends(get_db),user=Depends(get_current_user)):
+    import report_reopening
+    if not report_reopening.permitted(user):
+        raise HTTPException(403,'Only an authorized engineering verifier can reopen a report.')
+    require(user,'reports')
+    reason=payload.reason.strip()
+    if len(reason)<10:
+        raise HTTPException(422,'Explain the reopening in at least 10 characters.')
+    key=command_integrity.validate_key(idempotency_key)
+    digest=command_integrity.request_hash(payload.model_dump(mode='json')) if key else None
+    report=get_report(db,user,report_id,True)
+    receipt=command_integrity.find_receipt(db,actor_id=user.id,operation='report_reopen',
+        report_id=report.id,key=key,digest=digest)
+    if receipt:
+        return receipt.result_json
+    command_integrity.check_version(report.version,payload.expected_version)
+    result=report_reopening.reopen(db,report,user,reason)
+    command_integrity.record_receipt(db,actor_id=user.id,operation='report_reopen',
+        report_id=report.id,key=key,digest=digest,resource_id=report.id,result_json=result)
+    db.commit()
+    return result
 
 
 def _clerk_owner(db, user, report, action):

@@ -1,4 +1,5 @@
-import { isReportPhotoRestricted } from '../utils/reportScreening';
+import { getLiveFacilityReferral, isReportPhotoRestricted, screeningMessageKey } from '../utils/reportScreening';
+import { appendAnalysisLocation } from '../utils/analysisLocation';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import useCaptureLocation from '../hooks/useCaptureLocation';
 import CameraWatermark from './camera/CameraWatermark';
+import CaptureLocationStatus from './camera/CaptureLocationStatus';
 import { API_BASE_URL } from '../utils/apiBase';
 import { useAndroidBack } from '../utils/nativeAndroid';
 import { isNativeAndroid } from '../utils/appContext';
@@ -147,6 +149,8 @@ const IDCameraModal = ({
     const [capturedAiData, setCapturedAiData] = useState(null);
     const [isAccepted, setIsAccepted] = useState(false);
     const [validationError, setValidationError] = useState(null);
+    const [validationAction, setValidationAction] = useState(null);
+    const [facilityReferral, setFacilityReferral] = useState(null);
     const [announcement, setAnnouncement] = useState('');
 
     // Flash / Torch state
@@ -165,7 +169,7 @@ const IDCameraModal = ({
 
     // Native issue capture starts with a continuous full-screen view like the
     // supplied camera reference. Explicit size choices persist during retakes.
-    const defaultPhotoRatio = nativeCamera && isIssue ? 'Full' : '4:3';
+    const defaultPhotoRatio = isIssue ? 'Full' : '4:3';
     const [photoRatio, setPhotoRatio] = useState(ratioOverride || defaultPhotoRatio);
     const [isLandscape, setIsLandscape] = useState(false);
     const prevIsOpenRef = useRef(false);
@@ -174,9 +178,10 @@ const IDCameraModal = ({
     const isPermissionDenied = error === 'permission_denied' || (typeof error === 'string' && error.toLowerCase().includes('denied'));
     const isOtherCameraError = Boolean(error && !isPermissionDenied);
     const isInvalidState = Boolean(validationError);
+    const isFacilityReferralState = Boolean(facilityReferral) && !isInvalidState;
     const isCheckingState = isVerifying;
-    const isPreviewAcceptedState = isAccepted && capturedPreviewUrl && !validationError && !isVerifying;
-    const isLiveState = !capturedPreviewUrl && !error && !isCheckingState;
+    const isPreviewAcceptedState = isAccepted && capturedPreviewUrl && !validationError && !isFacilityReferralState && !isVerifying;
+    const isLiveState = !capturedPreviewUrl && !error && !isCheckingState && !facilityReferral;
     const captureLocation = useCaptureLocation(isOpen && isIssue && isLiveState && !isLoading && !previewMode,
         metadata?.location?.deviceFix || metadata?.reportLocation?.deviceFix);
     const isFullBleed16x9 = (isLiveState || isCheckingState || isPreviewAcceptedState) && photoRatio === 'Full';
@@ -214,33 +219,45 @@ const IDCameraModal = ({
         if (previewMode === 'checking') {
             setIsVerifying(true);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setCapturedPreviewUrl(previewSamplePhoto || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80');
         } else if (previewMode === 'invalid') {
             setIsVerifying(false);
             setValidationError('This looks like a personal photo or selfie. Please take a clear photo of the public infrastructure issue instead.');
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setCapturedPreviewUrl(previewSamplePhoto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80');
         } else if (previewMode === 'accepted') {
             setIsVerifying(false);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(true);
             setCapturedPreviewUrl(previewSamplePhoto || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80');
         } else if (previewMode === 'permission_denied') {
             setError('Camera access denied. Please enable camera permissions in your phone settings.');
             setIsVerifying(false);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setCapturedPreviewUrl(null);
         } else if (previewMode === 'error') {
             setError("We can't open the camera right now.");
             setIsVerifying(false);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setCapturedPreviewUrl(null);
         } else if (previewMode === 'live') {
             setIsVerifying(false);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setCapturedPreviewUrl(null);
             setError(null);
@@ -262,6 +279,8 @@ const IDCameraModal = ({
                 setCapturedAiData(null);
                 setIsAccepted(false);
                 setValidationError(null);
+                setValidationAction(null);
+                setFacilityReferral(null);
                 setIsVerifying(false);
                 setError(null);
             }
@@ -274,6 +293,8 @@ const IDCameraModal = ({
             setCapturedAiData(null);
             setIsAccepted(false);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsVerifying(false);
             setFlashOn(false);
             setZoom(1);
@@ -286,7 +307,10 @@ const IDCameraModal = ({
         if (!isOpen || standalone) return;
         const dialog = modalRef.current;
         const trigger = document.activeElement;
-        if (dialog && !dialog.open) dialog.showModal();
+        if (dialog && !dialog.open) {
+            dialog.showModal();
+            window.dispatchEvent(new Event('resize'));
+        }
         return () => { if (dialog?.open) dialog.close(); if (trigger?.isConnected) trigger.focus(); };
     }, [isOpen, standalone]);
     useEffect(() => {
@@ -310,6 +334,8 @@ const IDCameraModal = ({
         setCapturedAiData(null);
         setIsAccepted(false);
         setValidationError(null);
+        setValidationAction(null);
+        setFacilityReferral(null);
         setIsVerifying(false);
         setZoom(1);
         setAnnouncement('Returned to live camera view.');
@@ -755,18 +781,40 @@ const IDCameraModal = ({
                 return;
             }
 
-            // For infrastructure issue evidence: Validate with AI
+            // For infrastructure issue evidence: Validate with AI, then auto-accept unless restricted or facility-referred
             const previewUrl = URL.createObjectURL(blob);
             setCapturedPreviewUrl(previewUrl);
             setCapturedBlob(blob);
             setIsVerifying(true);
             setValidationError(null);
+            setValidationAction(null);
+            setFacilityReferral(null);
             setIsAccepted(false);
             setAnnouncement('Checking your photo...');
 
             try {
                 const formData = new FormData();
                 formData.append('image', blob, 'captured_evidence.jpg');
+                const baseLocation = metadata?.reportLocation || metadata?.location;
+                const liveCaptureFix = captureProvenanceRef.current?.deviceFix;
+                const useCaptureFix = Boolean(
+                    liveCaptureFix &&
+                    (!baseLocation || (baseLocation.source === 'device-gps' && (
+                        !Number.isFinite(baseLocation.accuracy) ||
+                        (Number.isFinite(liveCaptureFix.accuracy_m) && liveCaptureFix.accuracy_m < baseLocation.accuracy)
+                    )))
+                );
+                const analysisLocation = useCaptureFix
+                    ? {
+                        ...(baseLocation || {}),
+                        lat: liveCaptureFix.latitude,
+                        lng: liveCaptureFix.longitude,
+                        accuracy: liveCaptureFix.accuracy_m,
+                        source: 'device-gps',
+                        deviceFix: liveCaptureFix,
+                    }
+                    : baseLocation;
+                appendAnalysisLocation(formData, analysisLocation, captureProvenanceRef.current);
                 if (metadata?.category) {
                     formData.append('description', `Selected category: ${metadata.category}`);
                 }
@@ -784,39 +832,78 @@ const IDCameraModal = ({
                     body: formData,
                     signal: (analysisRequest.current = new AbortController()).signal,
                 });
-                if (generation !== captureGeneration.current) return;
+                if (generation !== captureGeneration.current) {
+                    URL.revokeObjectURL(previewUrl);
+                    return;
+                }
 
                 if (res.ok) {
                     const data = await res.json();
-                    if (generation !== captureGeneration.current) return;
+                    if (generation !== captureGeneration.current) {
+                        URL.revokeObjectURL(previewUrl);
+                        return;
+                    }
                     if (isReportPhotoRestricted(data)) {
-                        const reason = data.rejection_reason || "This looks like a personal photo or selfie. Please take a clear photo of the public infrastructure issue instead.";
+                        const action = data.screening?.decision?.action || null;
+                        const facility = data.screening.decision?.facility;
+                        const reason = t(screeningMessageKey(data), { facility: facility?.name, management: facility?.management });
                         setValidationError(reason);
+                        setValidationAction(action);
                         setIsVerifying(false);
                         setIsAccepted(false);
                         setAnnouncement(`Cannot proceed with this photo. ${reason}`);
                         return;
                     }
 
+                    const liveReferral = getLiveFacilityReferral(data);
+                    if (liveReferral) {
+                        const notice = t('intakeGuidance.facilityReferralAdvisory', {
+                            facility: liveReferral.name,
+                            management: liveReferral.management,
+                            distance: liveReferral.distance_m ?? 0,
+                        });
+                        setFacilityReferral({ blob, data, previewUrl, referral: liveReferral });
+                        setIsVerifying(false);
+                        setIsAccepted(false);
+                        setAnnouncement(notice);
+                        return;
+                    }
+
+                    commitCapturedPhoto(blob, data, previewUrl);
+                } else if ([413, 415, 422].includes(res.status)) {
+                    const reason = t('reportScreening.replacePhoto');
+                    setValidationError(reason);
+                    setValidationAction(null);
                     setIsVerifying(false);
-                    setIsAccepted(true);
-                    setCapturedAiData(data);
-                    setAnnouncement(t('reportScreening.captured'));
+                    setIsAccepted(false);
+                    setAnnouncement(reason);
                 } else {
-                    setIsVerifying(false);
-                    setIsAccepted(true);
-                    setCapturedAiData(null);
-                    setAnnouncement('Photo captured.');
+                    commitCapturedPhoto(blob, { analysisStatus: 'failed', analysis_status: 'unavailable', screening: null }, previewUrl);
                 }
             } catch (err) {
-                if (generation !== captureGeneration.current || err.name === 'AbortError') return;
+                if (generation !== captureGeneration.current || err.name === 'AbortError') {
+                    URL.revokeObjectURL(previewUrl);
+                    return;
+                }
                 console.warn('AI infrastructure verification network error:', err);
-                setIsVerifying(false);
-                setIsAccepted(true);
-                setCapturedAiData(null);
-                setAnnouncement('Photo captured.');
+                commitCapturedPhoto(blob, { analysisStatus: 'failed', analysis_status: 'unavailable', screening: null }, previewUrl);
             }
         }, 'image/jpeg', 0.95);
+    };
+
+    const commitCapturedPhoto = (blobToCommit, aiDataToCommit, previewToRevoke = null) => {
+        if (previewToRevoke) {
+            URL.revokeObjectURL(previewToRevoke);
+        }
+        const fileToCommit = new File([blobToCommit], 'captured_evidence.jpg', { type: 'image/jpeg' });
+        fileToCommit.pulsoCapture = captureProvenanceRef.current;
+        setIsVerifying(false);
+        setIsAccepted(false);
+        setFacilityReferral(null);
+        setCapturedAiData(aiDataToCommit);
+        setAnnouncement(t('reportScreening.captured'));
+        onCapture(fileToCommit, aiDataToCommit);
+        closeCamera();
     };
 
     // User confirmed accepted photo in preview state
@@ -861,7 +948,7 @@ const IDCameraModal = ({
                         backgroundColor: nativeCamera ? '#000000' : undefined,
                     }}
                 >
-                    {/* Smartphone Camera Frame: Fullscreen on mobile/standalone, sleek smartphone viewport on desktop */}
+                    {/* Smartphone Camera Frame: Fullscreen on mobile/standalone, edge-to-edge phone viewport on desktop */}
                     <div
                         className={`relative w-full h-full ${
                             standalone || nativeCamera
@@ -909,7 +996,7 @@ const IDCameraModal = ({
                         {/* ZONE 2: VIEWFINDER / CONTENT STAGE                         */}
                         {/* ─────────────────────────────────────────────────────────── */}
                         <main
-                            className={`absolute inset-0 z-10 flex items-center justify-center ${
+                            className={`${isPreviewAcceptedState ? 'relative min-h-0 flex-1' : 'absolute inset-0'} z-10 flex items-center justify-center ${
                                 isDark ? 'bg-black' : 'bg-white'
                             } overflow-hidden transition-colors duration-200`}
                         >
@@ -940,9 +1027,34 @@ const IDCameraModal = ({
                             {isInvalidState && (
                                 <CameraMessage
                                     type="invalid"
+                                    badge={validationAction === 'refer_management' ? t('intakeGuidance.refer_management_badge') : undefined}
+                                    title={validationAction === 'refer_management' ? t('intakeGuidance.refer_management_title') : undefined}
                                     reason={validationError}
                                     onPrimaryAction={handleRetake}
                                     primaryButtonText="Retake photo"
+                                    isDark={isDark}
+                                />
+                            )}
+
+                            {/* ── State C2: Live Google Maps + AI Managed Facility Referral (overridable) ── */}
+                            {isFacilityReferralState && (
+                                <CameraMessage
+                                    type="facility_referral"
+                                    badge={t('intakeGuidance.refer_management_badge')}
+                                    title={t('intakeGuidance.refer_management_title')}
+                                    reason={t('intakeGuidance.facilityReferralAdvisory', {
+                                        facility: facilityReferral.referral.name,
+                                        management: facilityReferral.referral.management,
+                                        distance: facilityReferral.referral.distance_m ?? 0,
+                                    })}
+                                    onPrimaryAction={handleRetake}
+                                    primaryButtonText="Retake photo"
+                                    secondaryButtonText={t('intakeGuidance.continueForStaffReview')}
+                                    onSecondaryAction={() => {
+                                        const pending = facilityReferral;
+                                        setFacilityReferral(null);
+                                        commitCapturedPhoto(pending.blob, pending.data, pending.previewUrl);
+                                    }}
                                     isDark={isDark}
                                 />
                             )}
@@ -968,15 +1080,14 @@ const IDCameraModal = ({
 
                             {/* ── State E: Accepted Preview State ── */}
                             {isPreviewAcceptedState && (
-                                <div className={`relative ${getFrameRatioClass(photoRatio)} overflow-hidden bg-black transition-all duration-300 motion-reduce:transition-none flex items-center justify-center`}>
+                                <figure className="relative h-full w-full overflow-hidden bg-black">
                                     <img
                                         src={capturedPreviewUrl}
                                         alt="Captured problem photo"
-                                        className="w-full h-full object-contain"
+                                        className="h-full w-full object-contain object-bottom"
                                     />
-                                    {isIssue && <CameraWatermark metadata={metadata} status={captureLocation.status}
-                                        capturedAt={captureProvenanceRef.current?.capturedAt} sample={Boolean(previewMode)} />}
-                                </div>
+                                    {isIssue && !previewMode && <CameraWatermark capture={captureProvenanceRef.current} />}
+                                </figure>
                             )}
 
                             {/* ── State F: Live Camera View (16:9 Full-Bleed, 4:3 Standard, 1:1 Square) ── */}
@@ -1026,8 +1137,9 @@ const IDCameraModal = ({
                                     )}
 
 
-                                    {isIssue && !isLoading && <CameraWatermark metadata={metadata}
-                                        status={captureLocation.status} sample={Boolean(previewMode)} />}
+
+                                    {isIssue && !isLoading && !previewMode && <CameraWatermark
+                                        liveStatus={captureLocation.status} metadata={metadata} />}
 
                                     {/* ID Card Silhouette (Only when capturing resident ID) */}
                                     {!isIssue && (
@@ -1061,10 +1173,13 @@ const IDCameraModal = ({
                         {/* ─────────────────────────────────────────────────────────── */}
                         {/* ZONE 3: SMARTPHONE BOTTOM CAMERA DECK                       */}
                         {/* ─────────────────────────────────────────────────────────── */}
-                        {!isInvalidState && !isCheckingState && <footer
+                        {!isInvalidState && !isFacilityReferralState && !isCheckingState && <footer
                             data-camera-live-controls={isLiveState || undefined}
                             className={`w-full ${isIssue && !isLiveState ? 'bg-slate-950' : 'bg-transparent'} px-4 pt-2.5 pb-4 z-30 shrink-0 transition-colors duration-300`}
                         >
+                            {isIssue && <CaptureLocationStatus status={captureLocation.status}
+                                captured={Boolean(capturedPreviewUrl)} sample={Boolean(previewMode)}
+                                className={isLiveState ? 'sr-only' : 'text-sm leading-snug text-slate-100 mb-2'}/>}
                             {isPreviewAcceptedState ? (
                                 /* Acceptance actions in bottom deck */
                                 <div className="max-w-md mx-auto w-full space-y-2">
@@ -1120,7 +1235,7 @@ const IDCameraModal = ({
                                                 disabled={!isLiveState || isLoading}
                                                 className={isInvalidState ? 'opacity-30 pointer-events-none' : ''}
                                                 ariaLabel="Take photo"
-                                                isDark={isDark}
+                                                isDark={isDark || isFullBleed16x9}
                                             />
                                         </div>
 

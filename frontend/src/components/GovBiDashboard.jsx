@@ -1,13 +1,15 @@
-import { createElement, useId, useState } from 'react';
+import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowUpRight, Building2, ChevronRight, CirclePause, ClipboardCheck, ClipboardList,
-    Clock3, Download, Droplet, FileText, Info, Layers, MapPinned, MessageSquare, Search, TriangleAlert, Wrench,
+    Clock3, Download, Droplet, FileText, Info, Layers, MapPinned, TriangleAlert, Wrench,
 } from 'lucide-react';
 import OverviewAreaMap from './OverviewAreaMap';
 import './gov-bi-dashboard.css';
-import { GovAssistantSlot } from './government/GovAssistantHost';
 import { GovButton } from './government/GovWorkspace';
+import GovMeterFill from './government/GovMeterFill';
+import { useTabIndicatorMotion } from './government/useTabIndicatorMotion';
+import { animateSvgTrend, dur, gsap, isMotionDisabled } from './government/govMotion';
 
 const count = value => new Intl.NumberFormat('en-PH').format(value || 0);
 const dateLabel = value => {
@@ -48,14 +50,27 @@ function ExportActions({ label, onExport }) {
 }
 
 function ExportMenu({ label, onExport }) {
-    return onExport && <details className="gov-bi-export-menu">
+    function close(menu) {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+    }
+    return onExport && <details className="gov-bi-export-menu" onKeyDown={event => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+            event.stopPropagation();
+            close(event.currentTarget);
+        }
+    }}>
         <summary aria-label={`Export ${label}`} title={`Export ${label}`}><Download size={14} aria-hidden="true"/></summary>
-        <div><ExportActions label={label} onExport={onExport}/></div>
+        <div onClick={event => { if (event.target.closest('button')) close(event.currentTarget.parentElement); }}>
+            <ExportActions label={label} onExport={onExport}/>
+        </div>
     </details>;
 }
 
 function DemandChart({ data, onExport }) {
     const [view, setView] = useState(() => data.areas?.length ? 'areas' : 'priority');
+    const tabs = useRef(null);
+    useTabIndicatorMotion(tabs, view, ':scope > [aria-pressed="true"]');
     const areas = data.areas || [];
     const shown = areas.slice(0, 6);
     const areaMax = Math.max(1, ...shown.map(item => item.count));
@@ -63,15 +78,15 @@ function DemandChart({ data, onExport }) {
     const priorityMax = Math.max(1, ...shownPriorities.map(([key]) => data.priorities[key]));
     const splitBar = (withWork, withoutWork, max, label, filter) => <span className="gov-bi-demand__track" role="group" aria-label={`${label}: ${count(withWork)} with current work, ${count(withoutWork)} without current work`}>
         {[['with', withWork], ['without', withoutWork]].filter(([, value]) => value > 0).map(([kind, value]) => {
-            const props = { className: `gov-bi-demand__${kind}`, style: { width: `${value / max * 100}%` } };
+            const props = { className: `gov-bi-demand__${kind}`, width: `${value / max * 100}%` };
             return filter
-                ? <Link key={kind} {...props} to={`/gov/reports?overview=${kind}_work&${filter}`} aria-label={`${label}: open ${count(value)} reports ${kind} current work`}/>
-                : <span key={kind} {...props} aria-hidden="true"/>;
+                ? <GovMeterFill as={Link} key={kind} {...props} to={`/gov/reports?overview=${kind}_work&${filter}`} aria-label={`${label}: open ${count(value)} reports ${kind} current work`}/>
+                : <GovMeterFill as="span" key={kind} {...props} aria-hidden="true"/>;
         })}
     </span>;
     const areaFilter = area => area.url === '/gov/reports?overview=unlocated' ? null : `area=${encodeURIComponent(area.barangay)}`;
     return <Panel id="demand" className="gov-bi-demand" description={view === 'areas' ? 'Current workload by recorded area' : 'Current workload by recorded priority'} actions={<div className="gov-bi-head-actions">
-        <div className="gov-bi-period" role="group" aria-label="Report breakdown">{[['areas', 'Areas'], ['priority', 'Priority']].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
+        <div ref={tabs} className="gov-bi-period" role="group" aria-label="Report breakdown">{[['areas', 'Areas'], ['priority', 'Priority']].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
         <ExportMenu label={`open reports by ${view === 'areas' ? 'area' : 'priority'}`} onExport={onExport && (format => onExport(view === 'areas' ? 'areas' : 'priorities', format))}/>
     </div>}>
         <div className="gov-bi-demand__legend"><span><i className="gov-bi-demand__key gov-bi-demand__key--with" aria-hidden="true"/>With current work</span><span><i className="gov-bi-demand__key gov-bi-demand__key--without" aria-hidden="true"/>Without current work</span></div>
@@ -97,55 +112,41 @@ function DemandChart({ data, onExport }) {
 
 const PANELS = [
     ['areas', 'Work orders by area'], ['inventory', 'Infrastructure status'], ['intake', 'Service requests'],
-    ['trend', 'Work order trend'], ['types', 'Reports by type'], ['stages', 'Work progress by stage'],
-    ['performance', 'Key performance indicators'], ['timeline', 'Project timeline'], ['resources', 'Resource utilization'],
-    ['actions', 'Quick actions'], ['alerts', 'Alerts and notifications'], ['infrastructure', 'City infrastructure at a glance'],
+    ['types', 'Reports by type'], ['trend', 'Work order trend'], ['stages', 'Work progress by stage'],
+    ['performance', 'Key performance indicators'], ['timeline', 'Project timeline'],
+    ['resources', 'Resource utilization'], ['demand', 'Open report demand'],
 ];
-const DEMAND_PANEL = ['demand', 'Open report demand'];
-const PANEL_TITLES = Object.fromEntries([...PANELS, DEMAND_PANEL]);
+const RAIL_PANELS = [['actions', 'Quick actions'], ['alerts', 'Alerts and notifications'], ['infrastructure', 'City infrastructure at a glance']];
+const PANEL_TITLES = Object.fromEntries([...PANELS, ...RAIL_PANELS]);
 const COLORS = ['green', 'blue', 'orange', 'slate', 'mint', 'steel'];
 const panelId = id => `overview-${id}`;
 
-export function OverviewSearch({ canViewDemand }) {
-    const [query, setQuery] = useState('');
-    const [message, setMessage] = useState('');
-    const options = useId();
-    const panels = canViewDemand ? [...PANELS, DEMAND_PANEL] : PANELS;
-    function submit(event) {
-        event.preventDefault();
-        const keyword = query.trim().toLowerCase();
-        if (!keyword) return;
-        const match = panels.find(([, title]) => title.toLowerCase().includes(keyword));
-        if (!match) {
-            setMessage('No matching dashboard panel.');
-            return;
-        }
-        const panel = document.getElementById(panelId(match[0]));
-        panel?.focus({ preventScroll: true });
-        panel?.scrollIntoView({ block: 'nearest' });
-        setMessage('');
-    }
-    return <form className="gov-overview-search" role="search" onSubmit={submit}>
-        <label className="gov-search">
-            <Search size={15} aria-hidden="true"/>
-            <span className="sr-only">Find a dashboard panel</span>
-            <input type="search" value={query} list={options} placeholder="Find a dashboard panel" onChange={event => { setQuery(event.target.value); setMessage(''); }}/>
-        </label>
-        <datalist id={options}>{panels.map(([id, title]) => <option key={id} value={title}/>)}</datalist>
-        <span role="status" className={message ? 'gov-overview-search__message' : 'sr-only'}>{message}</span>
-    </form>;
+export function overviewSearchPanels(canViewDemand) {
+    return [...PANELS, ...RAIL_PANELS].filter(([id]) => id !== 'demand' || canViewDemand)
+        .map(([id, label]) => ({ id: panelId(id), label }));
 }
 
-export function OverviewLoading() {
-    return <div className="gov-bi-dashboard" role="status">
-        <span className="sr-only">Loading operations overview</span>
-        <div className="gov-bi-kpis" aria-hidden="true">
-            {Array.from({ length: 5 }, (_, i) => <div className="gov-bi-surface gov-bi-kpi gov-bi-skeleton" key={i}><span/><span/></div>)}
+export function OverviewLoading({ canViewDemand }) {
+    const panel = id => <div data-panel={id} className="gov-bi-surface gov-bi-skeleton-panel" key={id}>
+        <div className="gov-bi-skeleton-lines"><span className="gov-placeholder"/><span className="gov-placeholder"/></div>
+        <div className="gov-bi-skeleton-body">
+            <span className="gov-placeholder"/><span className="gov-placeholder"/><span className="gov-placeholder"/><span className="gov-placeholder"/>
         </div>
-        <div className="gov-bi-workbench" aria-hidden="true">
-            {[PANELS.slice(0, 9), PANELS.slice(9)].map((panels, index) => <div className={index ? 'gov-bi-rail' : 'gov-bi-charts'} key={index}>
-                {panels.map(([id]) => <div className="gov-bi-surface gov-bi-skeleton" key={id}><span/><span/></div>)}
+    </div>;
+    return <div className="gov-bi-dashboard" aria-busy="true" aria-hidden="true">
+        <div className="gov-bi-kpis">
+            {Array.from({ length: 5 }, (_, i) => <div className="gov-bi-surface gov-bi-kpi gov-bi-skeleton" key={i}>
+                <span className="gov-bi-badge gov-placeholder"/>
+                <div className="gov-bi-skeleton-lines">
+                    <span className="gov-placeholder"/><span className="gov-placeholder gov-bi-skeleton-value"/><span className="gov-placeholder"/>
+                </div>
             </div>)}
+        </div>
+        <div className="gov-bi-workbench">
+            <div className="gov-bi-charts">
+                {PANELS.filter(([id]) => id !== 'demand' || canViewDemand).map(([id]) => panel(id))}
+            </div>
+            <div className="gov-bi-rail">{RAIL_PANELS.map(([id]) => panel(id))}</div>
         </div>
     </div>;
 }
@@ -168,15 +169,51 @@ function DrillLink({ to, children }) {
 }
 
 function Ring({ rows, total, label }) {
+    const ringRef = useRef(null);
+    useLayoutEffect(() => {
+        const el = ringRef.current;
+        if (!el || isMotionDisabled()) return undefined;
+        const rect = el.getBoundingClientRect();
+        if (rect.top > window.innerHeight + 60 || rect.bottom < -40) return undefined;
+        const tween = gsap.fromTo(
+            el,
+            { scale: 0.88, opacity: 0 },
+            { scale: 1, opacity: 1, duration: dur(0.55), delay: 0.12, ease: 'expo.out', clearProps: 'transform,opacity' },
+        );
+        return () => tween.kill();
+    }, []);
     let offset = 0;
     const segments = rows.map(([value, tone]) => {
         const start = offset;
         offset += 100 * value / total;
         return `var(--bi-${tone}) ${start}% ${Math.min(100, offset)}%`;
     });
-    return <div className="gov-bi-ring" aria-hidden="true" style={total > 0 && segments.length ? { backgroundImage: `conic-gradient(${segments.join(',')})` } : undefined}>
+    return <div ref={ringRef} className="gov-bi-ring" aria-hidden="true" style={total > 0 && segments.length ? { backgroundImage: `conic-gradient(${segments.join(',')})` } : undefined}>
         <div>{label && <><strong>{count(total)}</strong><small>{label}</small></>}</div>
     </div>;
+}
+
+function CountValue({ value }) {
+    const ref = useRef(null);
+    const lastAnimatedRef = useRef(null);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el || typeof value !== 'number' || value <= 0 || isMotionDisabled()) return undefined;
+        if (lastAnimatedRef.current === value) return undefined;
+        lastAnimatedRef.current = value;
+        const proxy = { n: 0 };
+        const tween = gsap.to(proxy, {
+            n: value,
+            duration: dur(0.65),
+            delay: 0.1,
+            ease: 'power3.out',
+            onUpdate: () => {
+                el.textContent = count(Math.round(proxy.n));
+            },
+        });
+        return () => tween.kill();
+    }, [value]);
+    return <strong ref={ref} style={{ fontVariantNumeric: 'tabular-nums' }}>{value == null ? '—' : typeof value === 'number' ? count(value) : value}</strong>;
 }
 
 function Kpis({ data, has, onExport }) {
@@ -193,13 +230,13 @@ function Kpis({ data, has, onExport }) {
     ];
     return <div className="gov-bi-kpis" aria-label="Operational indicators">{cards.map(card => <section className="gov-bi-surface gov-bi-kpi" key={card.title}>
         <Badge icon={card.icon} tone={card.tone}/>
-        <div>
+        <div className="gov-bi-kpi__metric">
             <h2>{card.to ? <Link to={card.to}>{card.title}</Link> : card.title}</h2>
-            <strong>{card.value == null ? '—' : typeof card.value === 'number' ? count(card.value) : card.value}</strong>
+            <CountValue value={card.value}/>
             <small>{card.detail}</small>
         </div>
-        {card.ratio != null && <div className="gov-bi-kpi__ring"><Ring rows={[[card.ratio, 'green'], [100 - card.ratio, 'track']]} total={100}/></div>}
         {card.kind && onExport && <div className="gov-bi-kpi__export"><ExportMenu label={card.title.toLowerCase()} onExport={format => onExport(card.kind, format)}/></div>}
+        {card.ratio != null && <div className="gov-bi-kpi__ring"><Ring rows={[[card.ratio, 'green'], [100 - card.ratio, 'track']]} total={100}/></div>}
     </section>)}</div>;
 }
 
@@ -223,12 +260,21 @@ function Distribution({ rows, noun }) {
 
 function Trend({ id, series, lines, onExport }) {
     const [days, setDays] = useState(id === 'intake' ? 14 : 30);
+    const seriesRef = useRef(null);
     const points = series?.slice(-days) || [];
     const totals = lines.map(({ key }) => points.reduce((sum, point) => sum + point[key], 0));
     const max = Math.max(2, Math.ceil(Math.max(0, ...points.flatMap(point => lines.map(({ key }) => point[key]))) / 2) * 2);
     const paths = lines.map(({ key }) => points.map((point, index) =>
         `${index ? 'L' : 'M'} ${4 + index * 312 / Math.max(1, points.length - 1)} ${68 - point[key] / max * 65}`).join(' '));
     const periods = (id === 'intake' ? [7, 14] : [7, 14, 30]).filter(value => value <= (series?.length ?? 0));
+    useLayoutEffect(() => {
+        const el = seriesRef.current;
+        if (!el) return undefined;
+        const rect = el.getBoundingClientRect();
+        if (rect.top > window.innerHeight + 60 || rect.bottom < -40) return undefined;
+        const tl = animateSvgTrend(el);
+        return () => tl?.kill();
+    }, [days, points.length]);
     return <Panel id={id} description={id === 'intake' ? 'Incoming resident reports · Manila time' : 'Orders created and completed · Manila time'} actions={<div className="gov-bi-head-actions">
         {periods.length > 1 && <select className="gov-bi-select" aria-label={`${PANEL_TITLES[id]} period`} value={days} onChange={event => setDays(Number(event.target.value))}>
             {periods.map(value => <option key={value} value={value}>{value} days</option>)}
@@ -236,12 +282,14 @@ function Trend({ id, series, lines, onExport }) {
         <ExportMenu label={`${days}-day incoming reports`} onExport={onExport && (format => onExport('intake', format, { days }))}/>
     </div>}>
         {!points.length ? <p className="gov-bi-empty">Daily records are unavailable.</p> : <>
-            <div className="gov-bi-trend-summary" aria-live="polite">{lines.map(({ label, tone }, index) => <span key={label}><i className={`gov-bi-dot is-${tone}`} aria-hidden="true"/><strong>{count(totals[index])}</strong> {label.toLowerCase()}</span>)}</div>
+            <div className="gov-bi-trend-summary" aria-live="polite">{lines.map(({ label, tone }, index) => <span key={label}>
+                <i className={`gov-bi-dot is-${tone}`} aria-hidden="true"/><strong>{count(totals[index])}</strong>{' '}{label.toLowerCase()}
+            </span>)}</div>
             <div className="gov-bi-trend" aria-hidden="true">
                 <div className="gov-bi-trend__ticks"><span>{max}</span><span>{max / 2}</span><span>0</span></div>
                 <svg viewBox="0 0 320 70" preserveAspectRatio="none" focusable="false">
                     <path className="gov-bi-gridline" d="M0 2H320 M0 35H320 M0 68H320"/>
-                    <g key={days} className="gov-bi-trend__series">
+                    <g key={days} ref={seriesRef} className="gov-bi-trend__series">
                         <path className="gov-bi-area" d={`${paths[0]} L ${points.length > 1 ? 316 : 4} 68 H4Z`}/>
                         {paths.map((path, index) => <path key={lines[index].key} className={`gov-bi-line is-${lines[index].tone}`} d={path}/>)}
                     </g>
@@ -269,7 +317,7 @@ function WorkStages({ data, has, onExport }) {
     </div>}>
         {total ? <ul className="gov-bi-stage-list">{stages.map(({ key, label, count: value, url }) => <li key={key}>
             {url && has('work-orders') ? <Link to={url}>{label}</Link> : <span>{label}</span>}
-            <span className="gov-bi-track" aria-hidden="true"><i className={key === 'blocked' ? 'is-orange' : 'is-green'} style={{ width: `${100 * value / max}%` }}/></span>
+            <span className="gov-bi-track" aria-hidden="true"><GovMeterFill className={key === 'blocked' ? 'is-orange' : 'is-green'} width={`${100 * value / max}%`}/></span>
             <strong>{count(value)}</strong>
         </li>)}</ul> : <p className="gov-bi-empty">No current work orders in this scope.</p>}
     </Panel>;
@@ -336,10 +384,12 @@ function QuickActions({ has, onExport }) {
         ['reports', 'Reports map', '/gov/map', MapPinned, 'orange'],
         ['records', 'Documents', '/gov/records-workspace?view=documents', FileText, 'blue'],
     ];
-    return <Panel id="actions" description="Open your next workspace">
+    return <Panel id="actions" description="Open your next workspace" actions={<GovButton className="gov-bi-icon-export"
+        aria-label="Export overview as CSV" title="Export overview as CSV" onClick={() => onExport?.('summary', 'csv')} disabled={!onExport}>
+        <Download size={14} aria-hidden="true"/>
+    </GovButton>}>
         <div className="gov-bi-quick">
             {routes.filter(([module]) => has(module)).map(([module, title, to, icon, tone]) => <Link className="gov-button" key={module} to={to}><Badge icon={icon} tone={tone}/>{title}</Link>)}
-            <GovButton onClick={() => onExport?.('summary', 'csv')} disabled={!onExport}><Badge icon={Download} tone="green"/>Export CSV</GovButton>
         </div>
     </Panel>;
 }
@@ -372,63 +422,61 @@ function Infrastructure({ inventory, has }) {
     </Panel>;
 }
 
-function OverviewTools({ data, onExport, showAssistant }) {
-    const [assistantOpen, setAssistantOpen] = useState(false);
-    return <>
-        <footer className="gov-bi-surface gov-bi-footer" aria-labelledby="overview-tools-title">
-            <header className="gov-bi-surface__head">
-                <div><h2 id="overview-tools-title">Overview tools</h2></div>
-                <ExportMenu label="overview summary" onExport={onExport && (format => onExport('summary', format))}/>
-            </header>
-            <div className="gov-bi-footer__actions">
-                <details><summary><Info size={14} aria-hidden="true"/> Coverage and interpretation</summary><div className="gov-bi-footer__detail">
-                    <p>Counts reflect permitted records at the source time shown above.</p>
-                    <ul>{(data.limitations || []).map(limit => <li key={limit}>{limit}</li>)}</ul>
-                    <p>Completion is the share of non-cancelled work orders opened in the last 30 days that have a recorded completion date.</p>
-                    <p>Infrastructure figures count registry records. Road length and total city coverage are separate measures.</p>
-                </div></details>
-                {showAssistant && <GovButton aria-expanded={assistantOpen} onClick={() => setAssistantOpen(open => !open)}><MessageSquare size={14} aria-hidden="true"/>{assistantOpen ? 'Close overview assistant' : 'Overview assistant'}</GovButton>}
-            </div>
-        </footer>
-        {assistantOpen && <GovAssistantSlot/>}
-    </>;
+function OverviewTools({ data, onExport }) {
+    return <footer className="gov-bi-surface gov-bi-footer" aria-labelledby="overview-tools-title">
+        <header className="gov-bi-surface__head">
+            <div><h2 id="overview-tools-title">Overview tools</h2></div>
+            <ExportMenu label="overview summary" onExport={onExport && (format => onExport('summary', format))}/>
+        </header>
+        <div className="gov-bi-footer__actions">
+            <details><summary><Info size={14} aria-hidden="true"/> Coverage and interpretation</summary><div className="gov-bi-footer__detail">
+                <p>Counts reflect permitted records at the source time shown above.</p>
+                <ul>{(data.limitations || []).map(limit => <li key={limit}>{limit}</li>)}</ul>
+                <p>Completion is the share of non-cancelled work orders opened in the last 30 days that have a recorded completion date.</p>
+                <p>Infrastructure figures count registry records. Road length and total city coverage are separate measures.</p>
+            </div></details>
+        </div>
+    </footer>;
 }
 
-export default function GovBiDashboard({ data, modules = [], onExport, showAssistant }) {
+export default function GovBiDashboard({ data, modules = [], onExport }) {
     const has = name => modules.includes(name);
     const details = data.dashboard;
     const inventory = details?.inventory;
     const reportTypes = details?.report_types;
+    const charts = {
+        areas: <WorkAreas scope={details?.work?.area_map} has={has}/>,
+        trend: <Trend id="trend" series={details?.work?.series} lines={[{ key: 'created', label: 'Created', tone: 'orange' }, { key: 'completed', label: 'Completed', tone: 'green' }]}/>,
+        performance: <Performance completion={details?.work?.completion} feedback={details?.feedback}/>,
+        inventory: <Panel id="inventory" description="Status recorded in the asset registry">
+            {inventory ? <Distribution rows={Object.entries(inventory.statuses).map(([key, value]) => ({ label: key.replaceAll('_', ' '), count: value }))} noun="assets"/> : <p className="gov-bi-empty">Infrastructure status is unavailable.</p>}
+        </Panel>,
+        types: <Panel id="types" description="Primary category of open reports">
+            {reportTypes ? <Distribution rows={reportTypes} noun="reports"/> : <p className="gov-bi-empty">Report category totals are unavailable.</p>}
+        </Panel>,
+        timeline: <ProjectTimeline projects={details?.projects} has={has} asOf={data.as_of}/>,
+        intake: <Trend id="intake" series={data.report_intake.series} lines={[{ key: 'count', label: 'Received', tone: 'orange' }]} onExport={onExport}/>,
+        stages: <WorkStages data={data} has={has} onExport={onExport}/>,
+        demand: has('reports') && <DemandChart data={data} onExport={onExport}/>,
+        resources: <Panel id="resources" description="Equipment, staff, vehicles and materials">
+            <ul className="gov-bi-stage-list gov-bi-resources">{['Equipment', 'Staff', 'Vehicles', 'Materials'].map(resource => <li key={resource}>
+                <span>{resource}</span><span className="gov-bi-track" aria-hidden="true"/><span aria-label="Unavailable">—</span>
+            </li>)}</ul>
+            <p className="gov-bi-empty">Utilization requires both allocation and capacity records.</p>
+        </Panel>,
+    };
     return <div className="gov-bi-dashboard">
         <Kpis data={data} has={has} onExport={onExport}/>
         <div className="gov-bi-workbench">
             <div className="gov-bi-charts">
-                <WorkAreas scope={details?.work?.area_map} has={has}/>
-                <Panel id="inventory" description="Status recorded in the asset registry">
-                    {inventory ? <Distribution rows={Object.entries(inventory.statuses).map(([key, value]) => ({ label: key.replaceAll('_', ' '), count: value }))} noun="assets"/> : <p className="gov-bi-empty">Infrastructure status is unavailable.</p>}
-                </Panel>
-                <Trend id="intake" series={data.report_intake.series} lines={[{ key: 'count', label: 'Received', tone: 'orange' }]} onExport={onExport}/>
-                <Trend id="trend" series={details?.work?.series} lines={[{ key: 'created', label: 'Created', tone: 'orange' }, { key: 'completed', label: 'Completed', tone: 'green' }]}/>
-                <Panel id="types" description="Primary category of open reports">
-                    {reportTypes ? <Distribution rows={reportTypes} noun="reports"/> : <p className="gov-bi-empty">Report category totals are unavailable.</p>}
-                </Panel>
-                <WorkStages data={data} has={has} onExport={onExport}/>
-                <Performance completion={details?.work?.completion} feedback={details?.feedback}/>
-                <ProjectTimeline projects={details?.projects} has={has} asOf={data.as_of}/>
-                <Panel id="resources" description="Equipment, staff, vehicles and materials">
-                    <ul className="gov-bi-stage-list gov-bi-resources">{['Equipment', 'Staff', 'Vehicles', 'Materials'].map(resource => <li key={resource}>
-                        <span>{resource}</span><span className="gov-bi-track" aria-hidden="true"/><span aria-label="Unavailable">—</span>
-                    </li>)}</ul>
-                    <p className="gov-bi-empty">Utilization requires both allocation and capacity records.</p>
-                </Panel>
-                {has('reports') && <DemandChart data={data} onExport={onExport}/>}
+                {PANELS.map(([id]) => <Fragment key={id}>{charts[id]}</Fragment>)}
             </div>
             <aside className="gov-bi-rail" aria-label="Actions, alerts, and infrastructure">
                 <QuickActions has={has} onExport={onExport}/>
                 <Attention data={data} has={has} onExport={onExport}/>
                 <Infrastructure inventory={inventory} has={has}/>
-                <OverviewTools data={data} onExport={onExport} showAssistant={showAssistant}/>
             </aside>
         </div>
+        <OverviewTools data={data} onExport={onExport}/>
     </div>;
 }

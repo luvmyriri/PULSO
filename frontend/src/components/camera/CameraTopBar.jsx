@@ -66,10 +66,12 @@ export default function CameraTopBar({
                     type="button"
                     onClick={onClose}
                     aria-label="Close camera"
-                    className={`w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center transition-all cursor-pointer shrink-0 bg-transparent border-0 active:scale-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] rounded-lg ${
-                        isDark || translucent
-                            ? 'text-white hover:text-white/80'
-                            : 'text-[#ff6b00] hover:text-[#e05e00]'
+                    className={`w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center transition-all cursor-pointer shrink-0 active:scale-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] ${
+                        translucent
+                            ? 'rounded-full bg-black/40 backdrop-blur-md border border-white/15 hover:bg-black/60 text-white'
+                            : isDark
+                                ? 'rounded-lg bg-transparent border-0 text-white hover:text-white/80'
+                                : 'rounded-lg bg-transparent border-0 text-[#ff6b00] hover:text-[#e05e00]'
                     }`}
                 >
                     <ChevronLeft size={26} strokeWidth={2.75} className="drop-shadow-sm" />
@@ -88,10 +90,12 @@ export default function CameraTopBar({
                             onClick={() => setIsPopupOpen((prev) => !prev)}
                             aria-expanded={isPopupOpen}
                             aria-label={isPopupOpen ? 'Close camera sizing' : `Camera size (${photoRatio}). Tap to open camera sizing`}
-                            className={`w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center transition-all cursor-pointer bg-transparent border-0 active:scale-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] rounded-lg ${
-                                isDark || translucent
-                                    ? 'text-white hover:text-white/80'
-                                    : 'text-[#ff6b00] hover:text-[#e05e00]'
+                            className={`w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] ${
+                                translucent
+                                    ? 'rounded-full bg-black/40 backdrop-blur-md border border-white/15 hover:bg-black/60 text-white'
+                                    : isDark
+                                        ? 'rounded-lg bg-transparent border-0 text-white hover:text-white/80'
+                                        : 'rounded-lg bg-transparent border-0 text-[#ff6b00] hover:text-[#e05e00]'
                             }`}
                         >
                             <svg

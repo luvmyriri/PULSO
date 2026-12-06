@@ -14,6 +14,7 @@ import '../components/ResidentNotificationSettings';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { guestClaimFromLocation } from '../utils/guestReportClaim';
 import '@capacitor/app';
 import { isNativeAndroid } from '../utils/appContext';
 import { useAndroidBack } from '../utils/nativeAndroid';
@@ -60,6 +61,7 @@ import { isInsideCaloocan } from '../data/caloocanBoundaries';
 import caloocanBorderData from '../data/caloocan_border.json';
 import '../utils/philippineAddress';
 import '../utils/locationPrivacy';
+import { acquireBestDeviceLocation } from '../utils/bestLocationFix';
 import '../utils/greetingHelper';
 import { validateProfanity } from '../utils/profanityFilter';
 import { formatAddress, formatFriendlyNotice } from './resident/residentUtils';
@@ -91,23 +93,31 @@ function ResidentDashboard() {
     const [claimModalInitialToken, setClaimModalInitialToken] = useState('');
 
 
-    // Contextual Claim Modal States & URL Parameter Deep-linking
     useEffect(() => {
-        const searchParams = new URLSearchParams(window.location.search);
+        const claim = guestClaimFromLocation(location);
+        if (claim) {
+            setClaimModalInitialTicket(claim.ticket);
+            setClaimModalInitialToken(claim.code);
+            setIsClaimModalOpen(true);
+            if (dashboardRoute.tab !== 'reports') {
+                navigate('/dashboard?tab=reports', { replace: true, state: { claim } });
+            }
+            return;
+        }
+        const searchParams = new URLSearchParams(location.search);
         const claimTicketParam = searchParams.get('claim_ticket') || searchParams.get('claim_id');
         const claimTokenParam = searchParams.get('claim_token') || searchParams.get('token');
         if (claimTicketParam || claimTokenParam) {
             if (claimTicketParam) setClaimModalInitialTicket(claimTicketParam);
             if (claimTokenParam) setClaimModalInitialToken(claimTokenParam);
             setIsClaimModalOpen(true);
-            setActiveTab('reports');
+            if (dashboardRoute.tab !== 'reports') setActiveTab('reports');
         }
-    }, []);
+    }, [dashboardRoute.tab, location, navigate, setActiveTab]);
     const [activeModal, setActiveModal] = useState(null); // 'file-report', 'post-details'
     const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
     const [zoomedImage, setZoomedImage] = useState(null);
     const [reportToCancel, setReportToCancel] = useState(null);
-    const [isSubmitConfirmOpen, setIsSubmitConfirmOpen] = useState(false);
     useAndroidBack(isMoreMenuOpen, 20, () => setIsMoreMenuOpen(false));
 
     // Close mobile "More" menu on Escape key
@@ -362,6 +372,7 @@ function ResidentDashboard() {
             first_name: authU?.first_name || authU?.preferences?.first_name || '',
             last_name: authU?.last_name || authU?.preferences?.last_name || '',
             fullName: authU?.full_name || 'Loading...',
+            accountConfirmed: authU?.is_verified === true,
             barangay: authU?.barangay || 'Loading...',
             email: authU?.email || '',
             phone: authU?.phone_number || '',
@@ -397,6 +408,7 @@ function ResidentDashboard() {
                         first_name: data.first_name || data.preferences?.first_name || '',
                         last_name: data.last_name || data.preferences?.last_name || '',
                         fullName: data.full_name || '',
+                        accountConfirmed: (data.is_verified ?? getAuthUser()?.is_verified) === true,
                         address: formatAddress(data.address || ''),
                         barangay: data.barangay || '',
                         email: data.email || '',
@@ -1052,6 +1064,7 @@ function ResidentDashboard() {
     const [isLocating, setIsLocating] = useState(false);
     const [isTrackingLocation, setIsTrackingLocation] = useState(false);
     const locationWatchRef = useRef(null);
+    const locationRefineCancelRef = useRef(null);
     const locationRequestRef = useRef(0);
     const lastGeocodedPositionRef = useRef(null);
     const [locatingStep, setLocatingStep] = useState(0);
@@ -1404,6 +1417,8 @@ function ResidentDashboard() {
 
     const stopDeviceLocationTracking = useCallback(() => {
         locationRequestRef.current++;
+        locationRefineCancelRef.current?.();
+        locationRefineCancelRef.current = null;
         if (locationWatchRef.current !== null && navigator.geolocation) {
             navigator.geolocation.clearWatch(locationWatchRef.current);
             locationWatchRef.current = null;
@@ -1417,8 +1432,16 @@ function ResidentDashboard() {
             setIsLocating(false);
             return;
         }
-        // Don't degrade an already locked accurate fix with a jittery reading unless explicitly requested
-        if (!isForced && reportLocation?.accuracy && Number.isFinite(accuracy) && accuracy > reportLocation.accuracy * 1.8) {
+        // Keep a manual pin unless explicitly requested; when stationary, never downgrade to coarser jitter
+        if (!isForced && reportLocation && ['selected-map', 'place-search', 'manual-geocode'].includes(reportLocation.source)) {
+            setIsLocating(false);
+            return;
+        }
+        const movedSignificantly =
+            !reportLocation ||
+            Math.abs(reportLocation.lat - latitude) > 0.00027 ||
+            Math.abs(reportLocation.lng - longitude) > 0.00027;
+        if (!isForced && !movedSignificantly && reportLocation?.accuracy && Number.isFinite(accuracy) && accuracy > reportLocation.accuracy) {
             setIsLocating(false);
             return;
         }
@@ -1451,38 +1474,33 @@ function ResidentDashboard() {
             setLocationPermissionDenied(true);
             return;
         }
+        locationRefineCancelRef.current?.();
+        locationRefineCancelRef.current = null;
         const requestId = ++locationRequestRef.current;
         setIsLocating(true);
         setLocationPermissionDenied(false);
-        navigator.geolocation.getCurrentPosition(
-            position => {
+        locationRefineCancelRef.current = acquireBestDeviceLocation({
+            geolocation: navigator.geolocation,
+            onFix: position => {
                 if (requestId === locationRequestRef.current) {
                     acceptDevicePosition(position, force);
                 }
             },
-            error => {
-                if (requestId !== locationRequestRef.current) return;
-                if (error?.code === 1) {
+            onSettled: () => {
+                if (requestId === locationRequestRef.current) {
                     setIsLocating(false);
+                }
+            },
+            onError: error => {
+                if (requestId !== locationRequestRef.current) return;
+                setIsLocating(false);
+                if (error?.code === 1) {
                     setLocationPermissionDenied(true);
                     return;
                 }
-                // Fallback to network/WiFi position if high-accuracy GPS hardware times out
-                navigator.geolocation.getCurrentPosition(
-                    fallbackPos => {
-                        if (requestId === locationRequestRef.current) acceptDevicePosition(fallbackPos, force);
-                    },
-                    () => {
-                        if (requestId === locationRequestRef.current) {
-                            setIsLocating(false);
-                            showToast('Could not refresh GPS. Choose the issue location on the map or retry.', 'info');
-                        }
-                    },
-                    { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
-                );
+                showToast('Could not refresh GPS. Choose the issue location on the map or retry.', 'info');
             },
-            { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 }
-        );
+        });
     };
 
     const startDeviceLocationTracking = () => {
@@ -1520,6 +1538,8 @@ function ResidentDashboard() {
             stopDeviceLocationTracking();
         }
         return () => {
+            locationRefineCancelRef.current?.();
+            locationRefineCancelRef.current = null;
             if (locationWatchRef.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchRef.current);
             locationWatchRef.current = null;
         };
@@ -1695,7 +1715,7 @@ function ResidentDashboard() {
             showToast(formatFriendlyNotice(aiFeedback.rejection_reason) || 'Please upload a photo of the problem to submit your report.', 'error');
             return;
         }
-        setIsSubmitConfirmOpen(true);
+        actuallySubmitReport();
     };
 
     const handleQuickReportSubmit = async ({ recoverOnly=false, draftPrincipal, photo, photoFile, photoCapturedAt, photoProvenance, categories, notes, othersDescription, locationDetails, barangay, location, address }) => {
@@ -1736,7 +1756,6 @@ function ResidentDashboard() {
 
     const actuallySubmitReport = async () => {
         if (!reportLocation || isNaN(reportLocation.lat) || isNaN(reportLocation.lng)) return;
-        setIsSubmitConfirmOpen(false);
         setSubmittingReport(true);
         try {
             const image = selectedImage ? await (await fetch(selectedImage)).blob() : null;
@@ -2328,8 +2347,6 @@ function ResidentDashboard() {
                 reportToCancel={reportToCancel}
                 setReportToCancel={setReportToCancel}
                 confirmCancelReport={confirmCancelReport}
-                isSubmitConfirmOpen={isSubmitConfirmOpen}
-                setIsSubmitConfirmOpen={setIsSubmitConfirmOpen}
                 actuallySubmitReport={actuallySubmitReport}
                 setZoomedImage={setZoomedImage}
                 photoPinIcons={photoPinIcons}
@@ -3076,7 +3093,17 @@ function ResidentDashboard() {
             {/* ── Contextual Claim Guest Report Modal ── */}
             <ClaimReportModal
                 isOpen={isClaimModalOpen}
-                onClose={() => setIsClaimModalOpen(false)}
+                onClose={() => {
+                    setIsClaimModalOpen(false);
+                    setClaimModalInitialTicket('');
+                    setClaimModalInitialToken('');
+                    const params = new URLSearchParams(location.search);
+                    const claimKeys = ['claim_ticket', 'claim_id', 'claim_token', 'token'];
+                    if (location.state?.claim || claimKeys.some(key => params.has(key))) {
+                        claimKeys.forEach(key => params.delete(key));
+                        navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+                    }
+                }}
                 onSuccess={() => {
                     if (currentUser?.id) {
                         fetchUserReports(currentUser.id);

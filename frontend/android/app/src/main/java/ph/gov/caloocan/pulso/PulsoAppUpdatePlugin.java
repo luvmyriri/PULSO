@@ -67,12 +67,9 @@ public class PulsoAppUpdatePlugin extends Plugin {
     @PluginMethod
     public void download(PluginCall call) {
         Integer versionCode = call.getInt("versionCode");
-        String server = getConfig().getString("serverUrl", "");
         try {
-            URI origin = new URI(server);
-            if (versionCode == null || versionCode < 1 || origin.getHost() == null ||
-                origin.getUserInfo() != null || origin.getQuery() != null || origin.getFragment() != null ||
-                !("https".equals(origin.getScheme()) || "http".equals(origin.getScheme()))) {
+            String server = PulsoUpdateMonitor.origin(getConfig().getString("serverUrl", ""));
+            if (versionCode == null || versionCode < 1) {
                 call.reject("Update server is not configured.");
                 return;
             }

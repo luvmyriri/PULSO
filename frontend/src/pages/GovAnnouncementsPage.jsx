@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw, ExternalLink, Megaphone } from 'lucide-react';
+import { Plus, ExternalLink, Megaphone } from 'lucide-react';
 import { GovWorkspace, GovSearch, GovStatus, GovState, GovTabs, GovTable, GovDetail, GovConfirm, formatDate, reportUrl } from '../components/government/GovWorkspace';
 import PublicationArticle from '../components/government/PublicationArticle';
 import {PublicationButton, PublicationFormat, PUBLICATION_INPUT, PUBLICATION_LABEL} from '../components/government/PublicationControls';
@@ -52,9 +52,9 @@ export default function GovAnnouncementsPage() {
             setAction(null); reload(); detail.reload(); delivery.reload();
         } catch (e) { setActionError(e.message); } finally { setBusy(false); }
     }
-    return <GovWorkspace title="Updates" description="Prepare, review and publish announcements, advisories and news." actions={<>
+    return <GovWorkspace title="Updates" description="Prepare, review and publish announcements, advisories and news." onRefresh={reload} refreshing={loading} actions={<>
         <GovSearch value={search} onChange={v => change('search', v)} placeholder="Search update title or reference" />
-        <div className="gov-page-actions__group">{permissions.data?.notification_delivery&&<PublicationButton to="/gov/notification-deliveries">Notification delivery</PublicationButton>}<PublicationButton onClick={reload} disabled={loading}><RefreshCw size={15} /> Refresh</PublicationButton>{permissions.data?.create ? <PublicationButton primary to="/gov/announcements/new"><Plus size={16} /> Create update</PublicationButton> : <PublicationButton disabled title={permissions.loading ? 'Checking drafting permission…' : 'Your account needs permission to draft public updates.'}><Plus size={16} /> Create update</PublicationButton>}</div>
+        <div className="gov-page-actions__group">{permissions.data?.notification_delivery&&<PublicationButton to="/gov/notification-deliveries">Notification delivery</PublicationButton>}{permissions.data?.create ? <PublicationButton primary to="/gov/announcements/new"><Plus size={16} /> Create update</PublicationButton> : <PublicationButton disabled title={permissions.loading ? 'Checking drafting permission…' : 'Your account needs permission to draft public updates.'}><Plus size={16} /> Create update</PublicationButton>}</div>
     </>}>
         <GovTabs label="Publication status" items={STAGES} value={stage} onChange={v => change('status', v)} />
         {permissions.error && <p role="alert">Drafting permissions could not be checked. <button className="gov-text-button" onClick={permissions.reload}>Try again</button></p>}

@@ -1,8 +1,11 @@
 """Actual resident intake to government reads on a disposable PostGIS database."""
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
+import json
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 import auth
 import main
@@ -27,21 +30,34 @@ def connected(clean_postgis, synthetic_boundaries, monkeypatch, tmp_path):
             yield db
 
     main.app.dependency_overrides[get_db] = database
-    monkeypatch.setattr(main, 'UPLOAD_DIR', str(tmp_path))
+    uploads = tmp_path / 'reports'
+    uploads.mkdir()
+    monkeypatch.setattr(main, 'UPLOAD_DIR', str(uploads))
     monkeypatch.setattr('system_settings.report_analysis', lambda *a, **k: None)
     monkeypatch.setattr('report_receipts.send_report_gmail_notification', lambda *a, **k: None)
     monkeypatch.setenv('PULSO_PUBLIC_BASE_URL', 'http://127.0.0.1:5173')
     report_submission_limiter.reset()
     tracking_query_limiter.reset()
     headers = {name: {'Authorization': 'Bearer ' + auth.create_access_token({'sub': f'{name}@test.invalid'})} for name in ('chief', 'clerk', 'resident')}
-    yield TestClient(main.app), clean_postgis, headers, tmp_path
+    yield TestClient(main.app), clean_postgis, headers, uploads
     main.app.dependency_overrides.pop(get_db, None)
+
+
+def simulated_capture():
+    image = BytesIO()
+    Image.new('RGB', (320, 240), '#59764E').save(image, 'JPEG')
+    return {'image': ('synthetic-frame.jpg', image.getvalue(), 'image/jpeg')}
+
+
+def capture_metadata(**details):
+    return json.dumps({'photo_source': 'camera', 'photo_captured_at': '2026-01-01T00:00:00Z', **details})
 
 
 def submit(client, headers=None, **values):
     payload = dict(category='Roads & Bridges', description='FAKE test pothole with submitted evidence.', lat='14.7565', lng='121.045', location_barangay='Barangay 171', location_string='FAKE Plus Code and test road, Caloocan City', reporter_name='FAKE Guest name', urgency='high', contact_email='guest@test.invalid', contact_phone='09171234567')
     payload.update(values)
-    return client.post('/api/reports', data=payload, headers=headers or {}, files={'image': ('FAKE-evidence.png', b'\x89PNG\r\n\x1a\nFAKE test fixture', 'image/png')})
+    payload['location_metadata'] = capture_metadata(**json.loads(payload.get('location_metadata') or '{}'))
+    return client.post('/api/reports', data=payload, headers=headers or {}, files=simulated_capture())
 
 
 def test_guest_and_registered_intake_reach_government_and_my_work(connected):
@@ -56,7 +72,7 @@ def test_guest_and_registered_intake_reach_government_and_my_work(connected):
     assert registered['reporter_name'] == 'FAKE Registered resident'
     assert guest['submitted_urgency'] == 'high'
     assert guest['tracking_url'].startswith('http://127.0.0.1:5173/track?')
-    assert (uploads / guest['image_url'].split('/')[-1]).read_bytes().startswith(b'\x89PNG')
+    assert (uploads / guest['image_url'].split('/')[-1]).read_bytes().startswith(b'\xff\xd8\xff')
 
     response = client.get('/api/reports', headers=headers['chief'])
     assert response.status_code == 200, response.text

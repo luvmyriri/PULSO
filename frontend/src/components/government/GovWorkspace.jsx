@@ -1,50 +1,172 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Menu, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, Bell, Building2, ChevronLeft, ChevronRight, ClipboardList, FileArchive, LayoutDashboard, Map, Megaphone, Menu, RefreshCw, Search, ShieldCheck, User, X } from 'lucide-react';
 import GovSidebar from '../GovSidebar';
+import { useGovPersistentShell } from './GovPersistentShell';
 import GovUserDropdown from '../GovUserDropdown';
 import GovNotificationDropdown from '../GovNotificationDropdown';
+import ReviewerAvailability from './ReviewerAvailability';
 import ThemeToggle from '../ThemeToggle';
+import GovGlobalSearch from './GovGlobalSearch';
+import { useTabIndicatorMotion } from './useTabIndicatorMotion';
+import { animateDialogFromTrigger, animatePanelReveal } from './govMotion';
+import { GOVERNMENT_NAV_GROUPS, matchesGovernmentNavigation } from './navigation';
 import { getAuthUser } from '../../utils/authSession';
 import './gov-workspace.css';
 
-export function GovWorkspace({ title, description, parent, actions, children, className = '', headingIcon, headerActions, sidebarDecoration }) {
+const DEFAULT_SIDEBAR_DECORATION = (
+    <div className="gov-sidebar-art gov-overview-sidebar-art" aria-hidden="true">
+        <img src="/caloocan-skyline-illustration.png" alt="" width="238" height="80" />
+    </div>
+);
+
+function resolveHeaderIcon(pathname, item) {
+    if (item?.icon) return item.icon;
+    if (pathname.startsWith('/gov/account')) return User;
+    if (pathname.startsWith('/gov/map')) return Map;
+    if (pathname.startsWith('/gov/projects')) return Map;
+    if (pathname.startsWith('/gov/obo')) return ShieldCheck;
+    if (pathname.startsWith('/gov/financial-history')) return FileArchive;
+    if (pathname.startsWith('/gov/notification-deliveries')) return Bell;
+    if (pathname.startsWith('/gov/reports')) return ClipboardList;
+    if (pathname.startsWith('/gov/assets')) return Building2;
+    if (pathname.startsWith('/gov/announcements')) return Megaphone;
+    return LayoutDashboard;
+}
+
+export function GovHeaderRefresh({ onClick, loading = false, disabled = false, label = 'Refresh records', title = label, className = '' }) {
+    return (
+        <GovButton
+            className={`gov-header-refresh gov-overview-refresh ${className}`.trim()}
+            onClick={onClick}
+            disabled={disabled || loading}
+            aria-label={label}
+            title={title}
+        >
+            <RefreshCw size={16} aria-hidden="true" />
+        </GovButton>
+    );
+}
+
+export function GovWorkspace({
+    title,
+    description,
+    parent,
+    actions,
+    children,
+    className = '',
+    headingIcon,
+    headerActions,
+    onRefresh,
+    refreshing = false,
+    refreshLabel,
+    sidebarDecoration,
+    accountInSidebar = true,
+    accessPending = false,
+    searchPanels,
+}) {
     const [navOpen, setNavOpen] = useState(false);
     const dialog = useRef(null);
     const trigger = useRef(null);
     const location = useLocation();
     const user = getAuthUser();
+    const shell = useGovPersistentShell();
+    const resolvedDecoration = sidebarDecoration === undefined ? DEFAULT_SIDEBAR_DECORATION : sidebarDecoration;
+    const sidebarAccount = useMemo(
+        () => accountInSidebar && (accessPending
+            ? <div className="gov-sidebar-account-placeholder" aria-hidden="true"><span className="gov-placeholder"/><span className="gov-placeholder"/></div>
+            : <GovUserDropdown currentUser={user} inSidebar />),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [accountInSidebar, accessPending, user?.id, user?.full_name, user?.avatar_url, user?.updated_at],
+    );
+    const hasCustomDecoration = sidebarDecoration !== undefined;
+    const decorationRef = useRef(sidebarDecoration);
+    decorationRef.current = sidebarDecoration;
+    const setSlots = shell?.setSlots;
+
+    useLayoutEffect(() => {
+        if (!setSlots) return;
+        setSlots({
+            decoration: hasCustomDecoration ? decorationRef.current : undefined,
+            footer: accountInSidebar === false ? false : undefined,
+            accessPending,
+            workspaceClass: className,
+        });
+    }, [setSlots, accountInSidebar, accessPending, className, hasCustomDecoration]);
+
     useEffect(() => { setNavOpen(false); }, [location.pathname, location.search]);
     useEffect(() => {
         const el = dialog.current;
         if (navOpen && !el.open) el.showModal();
         if (!navOpen && el.open) el.close();
     }, [navOpen]);
-    return <div className={`gov-core-workspace ${className}`}>
+    const resolvedHeaderActions = headerActions !== undefined
+        ? headerActions
+        : onRefresh
+            ? <GovHeaderRefresh onClick={onRefresh} loading={refreshing} disabled={accessPending} label={refreshLabel || `Refresh ${String(title || 'records').toLowerCase()}`} />
+            : null;
+    return <div className={`gov-core-workspace gov-dashboard-surface ${shell ? 'is-in-shell' : ''} ${className}`}>
         <a className="gov-skip" href="#gov-main">Skip to workspace</a>
-        <div className="gov-core-workspace__nav"><GovSidebar currentUser={user} responsive={false} decoration={sidebarDecoration} /></div>
+        {!shell && <div className="gov-core-workspace__nav"><GovSidebar currentUser={user} responsive={false} decoration={resolvedDecoration} footer={sidebarAccount || false} accessPending={accessPending} /></div>}
         <dialog ref={dialog} className="gov-nav-dialog" aria-label="Government navigation" onClose={() => { setNavOpen(false); trigger.current?.focus(); }} onClick={e => { if (e.target === e.currentTarget) setNavOpen(false); }}>
             <button className="gov-button gov-nav-close" onClick={() => setNavOpen(false)}><X size={16} /> Close navigation</button>
-            <GovSidebar currentUser={user} responsive={false} onTabChange={() => setNavOpen(false)} />
+            <GovSidebar currentUser={user} responsive={false} footer={navOpen && sidebarAccount} onTabChange={() => setNavOpen(false)} accessPending={accessPending} />
         </dialog>
         <div className="gov-core-workspace__body">
-            <GovPageHeader title={title} description={description} parent={parent} user={user} headingIcon={headingIcon} actions={headerActions} navigation={<button ref={trigger} className="gov-button gov-menu-trigger" onClick={() => setNavOpen(true)} aria-label="Open navigation"><Menu size={20} /></button>}/>
+            <GovPageHeader title={title} description={description} parent={parent} user={user} headingIcon={headingIcon} actions={resolvedHeaderActions} accountInSidebar={accountInSidebar} accessPending={accessPending} searchPanels={searchPanels} navigation={<button ref={trigger} className="gov-button gov-menu-trigger" onClick={() => setNavOpen(true)} aria-label="Open navigation" aria-expanded={navOpen}><Menu size={20} /></button>}/>
             {actions && <div className="gov-page-actions">{actions}</div>}
-            <main id="gov-main" tabIndex={-1} className="gov-page-content">{import.meta.env.DEV && <p className="gov-development-note">Local development · records are not verified city data.</p>}{children}</main>
+            <main id="gov-main" tabIndex={-1} className="gov-page-content">{import.meta.env.DEV && <p className="gov-development-note">Local development · records are not verified city data.</p>}{description && <p className="gov-page-subtitle">{description}</p>}{children}</main>
         </div>
     </div>;
 }
 
-export function GovPageHeader({title, description, parent, user, navigation, headingIcon, actions}) {
-    return <header className="gov-page-header">
-        {navigation}
-        {headingIcon}
-        <div className="gov-page-heading">
-            {parent && <div className="gov-breadcrumb"><Link to={parent.to}>{parent.label}</Link><span aria-hidden="true">/</span><span>{title}</span></div>}
-            <h1>{title}</h1>{description && <p>{description}</p>}
+export function GovPageHeader({title, description, showDescription = false, parent, user, navigation, headingIcon, actions, accountInSidebar = true, accessPending = false, searchPanels}) {
+    const location = useLocation();
+    const group = GOVERNMENT_NAV_GROUPS.find(section => section.items.some(item => matchesGovernmentNavigation(item, location)));
+    const item = group?.items.find(entry => matchesGovernmentNavigation(entry, location));
+    const rootView = !parent && item?.to.split('?')[0] === location.pathname;
+    const heading = rootView ? item.label : title;
+    const category = group?.name === heading ? null : group?.name;
+    const header = useRef(null);
+    const ResolvedIcon = resolveHeaderIcon(location.pathname, item);
+    const resolvedIconNode = headingIcon || (
+        <span className="gov-title-icon gov-overview-title-icon" aria-hidden="true">
+            <ResolvedIcon size={17} />
+        </span>
+    );
+    useEffect(() => {
+        const element = header.current;
+        if (!element?.parentElement?.classList.contains('gov-core-workspace__body') || typeof ResizeObserver === 'undefined') return;
+        const body = element.parentElement;
+        const observer = new ResizeObserver(() => body.style.setProperty('--gov-header-height', `${element.offsetHeight}px`));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return <header ref={header} className="gov-page-header">
+        <div className="gov-page-header__lead">
+            {navigation}
+            {resolvedIconNode}
+            <div className="gov-page-heading">
+                {(category || parent) && <div className="gov-breadcrumb">
+                    {category && <span>{category}</span>}
+                    {parent && <>{category && <span aria-hidden="true">/</span>}<Link to={parent.to}>{parent.label}</Link></>}
+                    {!parent && item && !rootView && item.label.toLowerCase() !== title.toLowerCase() && <><span aria-hidden="true">/</span><span>{item.label}</span></>}
+                </div>}
+                <h1 key={heading} data-text={heading}>{heading}</h1>{showDescription && description && <p>{description}</p>}
+            </div>
         </div>
-        {actions}
-        <div className="gov-page-header__account"><GovNotificationDropdown/><ThemeToggle responsiveBreakpoint="xl"/><GovUserDropdown currentUser={user}/></div>
+        <GovGlobalSearch pending={accessPending} panels={searchPanels}/>
+        <div className="gov-page-header__end">
+            {actions}
+            <div className="gov-page-header__account">
+                {accessPending ? <span className="gov-placeholder gov-header-notifications-placeholder" aria-hidden="true"/> : <GovNotificationDropdown/>}
+                <ThemeToggle singleIcon/>
+                {accessPending
+                    ? <span className="gov-placeholder gov-header-account-placeholder" aria-hidden="true"/>
+                    : accountInSidebar ? <ReviewerAvailability userId={user?.id}/> : <GovUserDropdown currentUser={user}/>}
+            </div>
+        </div>
     </header>;
 }
 
@@ -75,13 +197,25 @@ export function GovState({ loading, error, empty, title = 'No records here yet',
 }
 
 export function GovTabs({ items, value, onChange, label }) {
-    return <nav className="gov-view-tabs" aria-label={label}>{items.map(item => item.to ? <Link key={item.value} to={item.to} aria-current={value === item.value ? 'page' : undefined} className={value === item.value ? 'is-selected' : ''}>{item.label}</Link> : <button key={item.value} type="button" onClick={() => onChange(item.value)} aria-pressed={value === item.value} className={value === item.value ? 'is-selected' : ''}>{item.label}{item.count != null && <span>{item.count}</span>}</button>)}</nav>;
+    const tabs = useRef(null);
+    useTabIndicatorMotion(tabs, value, ':scope > .is-selected', items.map(item => item.value).join('|'));
+    return <nav ref={tabs} className="gov-view-tabs" aria-label={label}>{items.map(item => item.to ? <Link key={item.value} to={item.to} aria-current={value === item.value ? 'page' : undefined} className={value === item.value ? 'is-selected' : ''}>{item.label}</Link> : <button key={item.value} type="button" onClick={() => onChange(item.value)} aria-pressed={value === item.value} className={value === item.value ? 'is-selected' : ''}>{item.label}{item.count != null && <span>{item.count}</span>}</button>)}</nav>;
 }
 
 export function GovDetail({ title, onClose, children, actions }) {
+    const panel = useRef(null);
     const heading = useRef(null);
     useEffect(() => { heading.current?.focus({ preventScroll: window.innerWidth >= 1280 }); }, [title]);
-    return <section className="gov-record-detail" aria-label={title}>
+    useLayoutEffect(() => {
+        const tl = animatePanelReveal(panel.current, {
+            fromX: 24,
+            fromY: 0,
+            duration: 0.52,
+            staggerSelector: '.gov-record-detail__content > section',
+        });
+        return () => tl?.kill();
+    }, [title]);
+    return <section ref={panel} className="gov-record-detail" aria-label={title}>
         <header><div><button className="gov-text-button gov-detail-back" onClick={onClose}><ArrowLeft size={16} /> Back to list</button><h2 ref={heading} tabIndex={-1}>{title}</h2></div><GovButton onClick={onClose} aria-label="Close record details"><X size={18} /></GovButton></header>
         <div className="gov-record-detail__content">{children}</div>
         {actions && <footer>{actions}</footer>}
@@ -126,7 +260,10 @@ export function GovConfirm({ open, title, children, confirmLabel = 'Confirm', on
         if (!open) return;
         priorFocus.current = document.activeElement;
         const fallback = dialog.closest('.gov-record-detail, .report-docket')?.querySelector('h2[tabindex]');
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            animateDialogFromTrigger(dialog, priorFocus.current);
+        }
         return () => {
             if (dialog.open) dialog.close();
             const destination = priorFocus.current?.isConnected ? priorFocus.current : fallback;

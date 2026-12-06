@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, UserRoundCheck, UserRoundMinus, UserRoundX } from 'lucide-react';
 import { governmentRequest } from '../../utils/governmentApi';
 import './reviewer-availability.css';
 
@@ -61,13 +62,17 @@ export default function ReviewerAvailability({ userId }) {
     }
 
     if (!data?.eligible) return null;
+    const effectiveState = error ? 'unconfirmed' : data.effective_state || 'offline';
+    const label = error ? 'Unconfirmed' : LABELS[effectiveState] || 'Offline';
+    const StatusIcon = effectiveState === 'available' ? UserRoundCheck : effectiveState === 'offline' ? UserRoundX : UserRoundMinus;
     return <details className="gov-review-availability" ref={disclosure} onKeyDown={e => {
         if (e.key === 'Escape' && !busy) { disclosure.current.open = false; summary.current.focus(); e.stopPropagation(); }
     }} onToggle={() => {
         if (disclosure.current?.open && current.current) { setState(current.current.state); setCapacity(current.current.capacity); editingVersion.current = current.current.version; }
     }}>
-        <summary ref={summary} aria-label={`Report review availability: ${error ? 'unconfirmed' : LABELS[data.effective_state] || 'Offline'}`}>
-            Review: {error ? 'Unconfirmed' : LABELS[data.effective_state] || 'Offline'}
+        <summary ref={summary} data-state={effectiveState} aria-label={`Report review availability: ${label}`} title={`Report review availability: ${label}`}>
+            <span className="gov-review-availability__icon" aria-hidden="true"><StatusIcon size={16}/><i/></span>
+            <span className="gov-review-availability__label">{label}</span><ChevronDown className="gov-review-availability__chevron" size={12} aria-hidden="true"/>
         </summary>
         <form ref={form} onSubmit={save}>
             <p>Available accepts new validation reports up to your limit. Assigned reports stay with you when you go away or offline.</p>

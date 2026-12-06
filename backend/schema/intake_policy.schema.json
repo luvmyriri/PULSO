@@ -1,0 +1,132 @@
+{
+  "$defs": {
+    "FacilityRule": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "management": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Management",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Categories",
+          "type": "array"
+        },
+        "geometry": {
+          "additionalProperties": true,
+          "title": "Geometry",
+          "type": "object"
+        }
+      },
+      "required": [
+        "rule_id",
+        "name",
+        "management",
+        "source",
+        "categories",
+        "geometry"
+      ],
+      "title": "FacilityRule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+    },
+    "approved_by": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Approved By",
+      "type": "string"
+    },
+    "source": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "evaluation_reference": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Evaluation Reference",
+      "type": "string"
+    },
+    "model_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "minimum_confidence": {
+      "default": 0.99,
+      "maximum": 1,
+      "minimum": 0.99,
+      "title": "Minimum Confidence",
+      "type": "number"
+    },
+    "blocking_findings": {
+      "items": {
+        "enum": [
+          "screen_rephoto",
+          "no_public_concern",
+          "category_mismatch"
+        ],
+        "type": "string"
+      },
+      "title": "Blocking Findings",
+      "type": "array"
+    },
+    "facilities": {
+      "items": {
+        "$ref": "#/$defs/FacilityRule"
+      },
+      "maxItems": 500,
+      "title": "Facilities",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "approved_by",
+    "source",
+    "valid_until",
+    "evaluation_reference",
+    "model_id"
+  ],
+  "title": "IntakePolicy",
+  "type": "object"
+}

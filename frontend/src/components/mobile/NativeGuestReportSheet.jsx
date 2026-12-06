@@ -8,6 +8,7 @@ export default function NativeGuestReportSheet({ onDismiss }) {
   const { t } = useTranslation();
   return (
     <NativeBottomSheet
+      className="native-guest-report"
       title={<span className="native-guest-report__title"><UserRound size={22} aria-hidden="true" />{t('nativeAndroid.guestReport.title')}</span>}
       description={t('nativeAndroid.guestReport.description')}
       closeLabel={t('nativeAndroid.guestReport.close')} onDismiss={onDismiss}>

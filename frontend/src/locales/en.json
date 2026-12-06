@@ -1,5 +1,70 @@
 {
   "translation": {
+    "onboarding": {
+      "createTitle": "Create an account",
+      "createIntro": "Keep your reports in one place and see updates in My Reports. You can also report an issue as a guest.",
+      "confirmTitle": "Confirm your email",
+      "confirmIntro": "Enter the six-digit code for {{email}}. If it hasn’t arrived, you can request a new one.",
+      "confirmedTitle": "Account confirmed",
+      "confirmedIntro": "Sign in to open My Reports.",
+      "name": "Full name",
+      "email": "Email address",
+      "password": "Password",
+      "passwordHint": "Use at least 8 characters.",
+      "code": "Confirmation code",
+      "confirmAction": "Confirm email",
+      "resend": "Request a new code",
+      "resendWait": "You can request a new code in a minute",
+      "changeEmail": "Use a different email address",
+      "signIn": "Sign in",
+      "reportAsGuest": "Report as a guest",
+      "working": "Please wait…",
+      "nameRequired": "Enter your full name.",
+      "passwordTooLong": "Choose a shorter password.",
+      "deliveryFailed": "We couldn’t send the code. Try requesting a new one when the button is available.",
+      "codeRequested": "A new code was requested. Check your email.",
+      "codeInvalid": "This code is invalid or has expired. Use the latest code or request a new one.",
+      "accountExists": "This account already exists. Try signing in or use another email address.",
+      "tryLater": "Too many requests. Wait a minute and try again.",
+      "invalidDetails": "Check your email address and password, then try again.",
+      "requestFailed": "Something went wrong. Try again in a moment.",
+      "offline": "You’re offline. Reconnect to continue.",
+      "receiptTitle": "Save this report to My Reports",
+      "receiptIntro": "Create an account or sign in to review and confirm the link. You can still track this report with your receipt code.",
+      "residentAccount": "Resident account",
+      "accountConfirmed": "Account confirmed"
+    },
+    "intakeGuidance": {
+    "dismiss": "Dismiss",
+    "replace_photo": "This photo appears to show another screen. Take a photo of the actual issue.",
+    "retake_private": "This photo shows a private interior with no visible public infrastructure concern. Retake it showing the public issue or how it affects a public area.",
+    "retake_dark": "The photo is too dark to see the issue. Retake it with better lighting.",
+    "retake_unclear": "This photo is too dark or unclear to see an infrastructure issue. Retake it with better lighting showing the problem clearly.",
+    "correct_category": "The photo clearly does not match the selected categories. Change the categories or retake the photo showing the issue.",
+    "add_context": "The photo does not show a public infrastructure concern. Add evidence of how it affects a public area.",
+    "refer_management": "The recorded location is inside {{facility}}. Please direct this concern to {{management}}.",
+    "refer_management_badge": "MANAGED FACILITY",
+    "refer_management_title": "Report to Facility Administration",
+    "facilityReferralAdvisory": "You appear to be inside or near {{facility}} (about {{distance}} m away). For internal campus, hospital, mall, or building concerns, please report them to {{management}}. If this affects a public road, sidewalk, or city utility, you can continue for staff review.",
+    "facilityReferralShort": "Near {{facility}} (~{{distance}} m). Internal concerns belong to {{management}}; continue if this affects a public area.",
+    "continueForStaffReview": "It's a public issue — Continue for staff review",
+    "noPublicConcern": "We could not identify a public infrastructure concern from this photo. You can add how it affects a public area or continue for staff review.",
+    "facilityUncertain": "This may be inside a managed facility. Its responsibility is not verified; you can continue for staff review.",
+    "nearby": "Similar concerns nearby",
+    "nearbyHelp": "If this is the same issue, continue to add your observation. You will receive your own ticket; staff can connect related reports. Nearby does not necessarily mean the same problem.",
+    "differentConcern": "This is a different concern",
+    "distance": "about {{distance}} m away",
+    "nearbyUnavailable": "Nearby concerns could not be checked. You can still submit your report."
+},
+    "nativeCaptcha": {
+        "open": "Complete security check",
+        "complete": "Security check complete",
+        "title": "Security check",
+        "description": "Complete the check to continue signing in.",
+        "close": "Close security check",
+        "unavailable": "The security check could not load. Check your connection and try again.",
+        "retry": "Try again"
+    },
     "reportAutomation": {
       "contactUse": "Your contact details are used for report verification, receipts, updates and follow-ups. They are not shown on the public report.",
       "submitNotice": "By selecting Submit report, you send these details and photos to City Engineering for review. Your contact details are used for the receipt and report follow-ups.",
@@ -27,10 +92,13 @@
           "possibleScreen": "This may be a photo of a screen. You can retake it with the surroundings visible, or submit it for staff review.",
           "scopeUnknown": "Service responsibility is not confirmed. You can submit the concern so staff can check the appropriate service.",
           "unavailable": "Automated screening is unavailable. You can still submit this concern for staff review.",
-          "replacePhoto": "This photo cannot be submitted. Retake it with the surroundings visible."
+          "replacePhoto": "This image cannot be used. Replace it with a photo of the issue.",
+          "privateScene": "The photo may show a private interior. Staff will review the service context; you can still submit this concern.",
+          "categoryMismatch": "The photo may not match the selected categories. You can adjust them or submit for staff review."
     },
     "reportMedia": { "photoUnavailable": "Photo unavailable", "loading": "Loading photo", "retry": "Retry photo" },
     "residentDraft": {
+      "livePhotoRequired":"Take a new photo with the PULSO camera. The watermark is added automatically.",
       "accountChanged":"The active account changed. Reopen this report under its original account before submitting or recovering it.",
       "manualLocation":"Selected issue point · precision unknown",
       "cameraPhoto":"Camera frame",
@@ -65,6 +133,9 @@
       "cleanup":"Your report was received, but local draft cleanup did not finish. Keep the ticket and do not resubmit this old draft."
     },
     "captureLocation": {
+      "watermarkGpsUnavailable": "GPS unavailable",
+      "watermarkSelected": "Selected issue location",
+      "watermarkDevice": "Device location estimate",
       "sample": "Sample camera preview. No device location or field measurement is being collected.",
       "frameFailed": "The camera frame could not be saved. Try again or choose a photo.",
       "acquiring": "Requesting a device estimate for this photo. You can capture without it; check the issue pin afterwards.",
@@ -72,18 +143,13 @@
       "paused": "Location sampling stopped when the page was hidden. Reopen the camera to request a new estimate.",
       "estimate": "Device estimate recorded. The photographed issue may be elsewhere; check its pin.",
       "unavailable": "A device estimate may be unavailable. You can still take the photo and check the issue pin manually.",
-      "saved": "Photo capture time is recorded separately. Review the photo and confirm the issue pin; location is not verified.",
+      "saved": "Photo capture time is recorded separately. You can adjust the issue pin; location is not verified.",
       "reading": "Reported accuracy: {{accuracy}}; measured at {{time}}.",
-      "unknownAccuracy": "unknown",
-      "watermarkSelected": "Selected issue location",
-      "watermarkDevice": "Approximate device location",
-      "watermarkUnavailable": "Location unavailable",
-      "watermarkAccuracy": "Approx. ±{{accuracy}}m",
-      "watermarkSample": "Sample preview · not field evidence"
+      "unknownAccuracy": "unknown"
     },
     "reportIntelligence": {
       "received": "Report received.",
-      "captureLocation": "Take a photo, then confirm where the issue is. Device location is an estimate.",
+      "captureLocation": "Take a photo of the issue. Device location is captured automatically as an estimate.",
       "confirmIssuePin": "I checked that this pin marks the issue location.",
       "submit": "Submit report"
     },
@@ -124,7 +190,11 @@
       "approximateAccuracy": "Approx. ±{{accuracy}}m",
       "accurateAccuracy": "GPS ±{{accuracy}}m",
       "gpsSelected": "GPS selected",
-      "approximateLocation": "Approximate location"
+      "approximateLocation": "Approximate location",
+      "refiningGps": "Refining GPS…",
+      "coarseAccuracyHint": "Wide GPS radius (±{{accuracy}}m). Use Change location if you want to pinpoint the exact spot.",
+      "coarseAccuracyHintCompact": "Wide GPS radius (±{{accuracy}}m). Pin the exact spot on the map.",
+      "pinExactSpot": "Pin exact spot"
     },
     "mapPublicReports": {
       "loading": "Loading public reports…",
@@ -208,10 +278,10 @@
         },
         "version": "App version {{version}}",
         "guestReport": {
-            "title": "Report as guest?",
-            "description": "You can still send your report without an account. Track it any time with your receipt code. Sign in to keep all your reports in one place.",
-            "continue": "Continue as Guest",
-            "close": "Close guest report confirmation"
+            "title": "How would you like to report?",
+            "description": "Track a guest report with your receipt code. Sign in to keep your reports in My Reports.",
+            "continue": "Report as a guest",
+            "close": "Close reporting options"
         },
         "home": {
             "heading": "Report a problem in your neighborhood",
@@ -664,7 +734,9 @@
         "selectedLocationTitle": "Selected location",
         "instruction": "Move the pin to the exact spot. Check the address before continuing.",
         "emptySelected": "No place chosen yet. Search, or tap Use my location.",
-        "confirmStrip": "Confirm the pin marks the concern, rather than your current position."
+        "confirmStrip": "Confirm the pin marks the concern, rather than your current position.",
+        "changeLocation": "Change location",
+        "hideMap": "Hide map"
       },
       "step3Evidence": {
         "title": "Add photos of the concern",

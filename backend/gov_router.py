@@ -15,7 +15,7 @@ Endpoints:
   User Management      : /api/gov/users  (admin only)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, File, UploadFile, Form, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, File, UploadFile, Form, Header, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -77,25 +77,40 @@ def government_account(db: Session = Depends(get_db),current_user=Depends(get_cu
 @router.get('/navigation')
 def government_navigation(db: Session=Depends(get_db), current_user=Depends(get_current_user)):
     from government_access import can
+    from response_cache import cached_gov_read, user_cache_scope
     if not isinstance(current_user, models.Official):
         raise HTTPException(403, 'Staff access is required.')
-    modules = ['my-work']
-    if can(current_user, 'overview'): modules.append('overview')
-    if can(current_user, 'reports'): modules.append('reports')
-    if legacy_operations.work_view(current_user): modules.append('work-orders')
-    if can(current_user, 'field'):
-        modules.append('field')
-    import project_workspace
-    if project_workspace.allowed(current_user): modules.append('projects')
-    if can(current_user, 'maintenance'): modules += ['assets', 'predictive']
-    if can(current_user, 'analytics'): modules.append('analytics')
-    if can(current_user, 'obo'): modules.append('obo')
-    if legacy_operations.granted(current_user, 'procurement', 'view', legacy_operations.FINANCIAL_READERS): modules.append('financial-history')
-    if roles_service.has_permission(db, current_user, 'records', 'view'): modules.append('records')
-    if can(current_user, 'announcements'): modules.append('announcements')
-    import staff_accounts
-    if any(staff_accounts.allowed(current_user,action) for action in ('staff_view','residents_view','settings_view','audit_view')): modules.append('settings')
-    return {'modules': modules}
+
+    def compute():
+        modules = ['my-work']
+        if can(current_user, 'overview'): modules.append('overview')
+        if can(current_user, 'reports'): modules.append('reports')
+        if legacy_operations.work_view(current_user): modules.append('work-orders')
+        if can(current_user, 'field'):
+            modules.append('field')
+        import project_workspace
+        if project_workspace.allowed(current_user): modules.append('projects')
+        if can(current_user, 'maintenance'): modules += ['assets', 'predictive']
+        if can(current_user, 'analytics'): modules.append('analytics')
+        if can(current_user, 'obo'): modules.append('obo')
+        if legacy_operations.granted(current_user, 'procurement', 'view', legacy_operations.FINANCIAL_READERS): modules.append('financial-history')
+        if roles_service.has_permission(db, current_user, 'records', 'view'): modules.append('records')
+        if can(current_user, 'announcements'): modules.append('announcements')
+        import staff_accounts
+        if any(staff_accounts.allowed(current_user,action) for action in ('staff_view','residents_view','settings_view','audit_view')): modules.append('settings')
+        return {'modules': modules}
+
+    return cached_gov_read(('navigation', user_cache_scope(current_user)), 60.0, compute)
+
+
+@router.get('/search')
+def government_search(response: Response, q: str = Query(..., min_length=2, max_length=120), db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    from government_search import search
+    from operational_roles import canonical_role
+    modules = government_navigation(db, current_user)['modules']
+    response.headers['Cache-Control'] = 'no-store'
+    return {'modules': modules, **search(db, current_user, q, modules,
+            field_self=current_user.role in FIELD_SELF_ROLES, legacy_role=canonical_role(current_user.role) in GOV_ROLES)}
 
 
 @router.get('/report-map')
@@ -144,9 +159,9 @@ def records_workspace_permissions(db: Session=Depends(get_db),current_user=Depen
 
 
 @router.get('/records-workspace')
-def records_workspace_data(view: str='documents',page: int=Query(1,ge=1),search: str=Query('',max_length=160),db: Session=Depends(get_db),current_user=Depends(get_current_user)):
+def records_workspace_data(view: str='documents',page: int=Query(1,ge=1),search: str=Query('',max_length=160),document: Optional[int]=Query(None,ge=1),db: Session=Depends(get_db),current_user=Depends(get_current_user)):
     from records_workspace import workspace_records
-    return workspace_records(db,current_user,view,page,search)
+    return workspace_records(db,current_user,view,page,search,document=document)
 
 
 GOV_ROLES = [
@@ -1844,7 +1859,7 @@ def list_active_reports(
         q = q.filter(models.Report.status.notin_(["resolved", "rejected", "closed"]))
     
     if category:
-        q = q.filter(models.Report.category == category)
+        q = q.filter(gov_crud.report_category_filter(category))
     items = q.order_by(models.Report.created_at.desc()).offset(skip).limit(limit).all()
     return [
         {
@@ -1853,6 +1868,7 @@ def list_active_reports(
             "ticket_id": getattr(r, "ticket_id", f"PUL-{datetime.now().year}-{r.id:04d}"),
             "title": r.category or "Infrastructure Report",
             "category": r.category or "Infrastructure Report",
+            "categories": r.categories or ([r.category] if r.category else []),
             "description": r.description or "",
             "status": r.status,
             "barangay": r.location_barangay or (r.barangay_ref.name if r.barangay_ref else None) or "Caloocan City",
@@ -1895,6 +1911,7 @@ def list_reports_archive(
             "ticket_id": getattr(r, "ticket_id", None) or f"PUL-{datetime.now().year}-{r.id:04d}",
             "title": r.category or "Infrastructure Report",
             "category": r.category or "Infrastructure Report",
+            "categories": r.categories or ([r.category] if r.category else []),
             "description": r.description or "",
             "status": r.status,
             "barangay": r.location_barangay or (r.barangay_ref.name if r.barangay_ref else None) or "Caloocan City",
@@ -2059,14 +2076,16 @@ def get_my_work_orders(
     current_user=Depends(get_current_user),
 ):
     """
-    Get the current logged-in agent's own assigned work orders.
-    Available to any authenticated field official (agents only see their own assignments).
-    Supports optional status filtering ('all', 'assigned', 'in_progress', 'blocked', 'completed_pending_review').
+    Get the current logged-in agent's own assigned work orders, including linked
+    citizen report context, infrastructure asset metadata, active blockers,
+    latest supervisor inspection feedback, and field progress updates.
     """
     _assert_role(current_user, *FIELD_ROLES)
     from sqlalchemy.orm import joinedload as jl
+    from government_access import can, scoped_reports, scoped_assets
     query = legacy_operations.work_query(db, current_user).options(
-        jl(gov_models.WorkOrder.assigned_by)
+        jl(gov_models.WorkOrder.assigned_by),
+        jl(gov_models.WorkOrder.barangay_ref),
     ).filter(
         gov_models.WorkOrder.assigned_to_id == current_user.id,
     )
@@ -2085,18 +2104,93 @@ def get_my_work_orders(
         loc_lat = None
         loc_lng = None
         report_image = None
+        report_ticket_id = None
+        report_status = None
+        report_categories: List[str] = []
         if wo.report_id:
-            from government_access import can, scoped_reports
-            report = scoped_reports(db.query(models.Report), current_user).filter(models.Report.id == wo.report_id).first() if can(current_user, 'reports') else None
+            report = (
+                scoped_reports(db.query(models.Report), current_user)
+                .filter(models.Report.id == wo.report_id)
+                .first()
+                if can(current_user, 'reports')
+                else None
+            )
             if report:
                 loc_string = report.location_string or report.location_barangay
                 loc_lat = report.location_lat
                 loc_lng = report.location_lng
                 report_image = report.image_url
+                report_ticket_id = report.ticket_id
+                report_status = report.status
+                if isinstance(report.categories, list) and report.categories:
+                    report_categories = [str(c) for c in report.categories if c]
+                elif report.category:
+                    report_categories = [str(report.category)]
 
-        latest_update = db.query(gov_models.WorkOrderUpdate).filter(
-            gov_models.WorkOrderUpdate.work_order_id == wo.id
-        ).order_by(gov_models.WorkOrderUpdate.created_at.desc()).first()
+        asset_payload = {}
+        if wo.asset_id:
+            asset = (
+                scoped_assets(db.query(gov_models.InfrastructureAsset), current_user)
+                .filter(gov_models.InfrastructureAsset.asset_id == wo.asset_id)
+                .first()
+            )
+            if asset:
+                asset_payload = {
+                    "asset_id": asset.asset_id,
+                    "asset_name": asset.asset_name,
+                    "asset_category": asset.category,
+                    "asset_condition_score": asset.condition_score,
+                    "asset_registry_status": asset.registry_status,
+                    "asset_status": asset.status,
+                }
+                if loc_lat is None or loc_lng is None:
+                    a_lat, a_lng = _extract_asset_lat_lng(db, asset)
+                    if a_lat is not None and a_lng is not None:
+                        loc_lat = a_lat
+                        loc_lng = a_lng
+                if not loc_string:
+                    loc_string = asset.asset_name or asset.barangay
+
+        updates_rows = (
+            db.query(gov_models.WorkOrderUpdate)
+            .options(jl(gov_models.WorkOrderUpdate.official))
+            .filter(gov_models.WorkOrderUpdate.work_order_id == wo.id)
+            .order_by(gov_models.WorkOrderUpdate.created_at.desc(), gov_models.WorkOrderUpdate.id.desc())
+            .limit(10)
+            .all()
+        )
+        latest_update = updates_rows[0] if updates_rows else None
+        proof_image = next((u.image_url for u in updates_rows if u.image_url), None)
+
+        active_blocker_row = (
+            db.query(gov_models.WorkOrderBlocker)
+            .filter(
+                gov_models.WorkOrderBlocker.work_order_id == wo.id,
+                gov_models.WorkOrderBlocker.is_resolved == False,
+            )
+            .order_by(gov_models.WorkOrderBlocker.created_at.desc(), gov_models.WorkOrderBlocker.id.desc())
+            .first()
+        )
+        latest_inspection_row = (
+            db.query(gov_models.WorkOrderInspection)
+            .filter(gov_models.WorkOrderInspection.work_order_id == wo.id)
+            .order_by(
+                gov_models.WorkOrderInspection.inspection_date.desc(),
+                gov_models.WorkOrderInspection.id.desc(),
+            )
+            .first()
+        )
+        acknowledged = bool(
+            db.query(gov_models.ProcessTimeline.id)
+            .filter(
+                gov_models.ProcessTimeline.work_order_id == wo.id,
+                gov_models.ProcessTimeline.status == "acknowledged",
+            )
+            .first()
+        )
+
+        primary_category = wo.category or (report_categories[0] if report_categories else None)
+        categories_out = report_categories or ([wo.category] if wo.category else [])
 
         result.append({
             "wo_id": wo.id,
@@ -2106,19 +2200,133 @@ def get_my_work_orders(
             "status": wo.status,
             "priority": wo.priority,
             "wo_type": wo.wo_type,
+            "category": primary_category,
+            "categories": categories_out,
             "description": wo.description,
             "location_string": loc_string or (wo.barangay_ref.name if wo.barangay_ref else None),
             "location_lat": loc_lat,
             "location_lng": loc_lng,
             "report_id": wo.report_id,
+            "report_ticket_id": report_ticket_id,
+            "report_status": report_status,
             "report_image": report_image,
-            "proof_image": latest_update.image_url if latest_update and latest_update.image_url else None,
+            "proof_image": proof_image or (latest_update.image_url if latest_update else None),
             "notes": wo.notes,
             "assigned_by_name": wo.assigned_by.full_name if wo.assigned_by else None,
+            "acknowledged": acknowledged,
             "created_at": str(wo.created_at) if wo.created_at else None,
             "updated_at": str(wo.updated_at) if wo.updated_at else None,
+            **asset_payload,
+            "active_blocker": (
+                {
+                    "id": active_blocker_row.id,
+                    "reason_code": active_blocker_row.reason_code,
+                    "delay_days": active_blocker_row.delay_days,
+                    "notes": active_blocker_row.notes,
+                    "created_at": str(active_blocker_row.created_at) if active_blocker_row.created_at else None,
+                }
+                if active_blocker_row
+                else None
+            ),
+            "latest_inspection": (
+                {
+                    "id": latest_inspection_row.id,
+                    "passed": bool(latest_inspection_row.passed),
+                    "notes": latest_inspection_row.notes,
+                    "inspection_date": str(latest_inspection_row.inspection_date)
+                    if latest_inspection_row.inspection_date
+                    else None,
+                }
+                if latest_inspection_row
+                else None
+            ),
+            "updates": [
+                {
+                    "id": u.id,
+                    "user_name": u.official.full_name if u.official else None,
+                    "previous_status": u.previous_status,
+                    "new_status": u.new_status,
+                    "comment": u.comment,
+                    "image_url": u.image_url,
+                    "created_at": str(u.created_at) if u.created_at else None,
+                }
+                for u in updates_rows
+            ],
         })
     return result
+
+
+def _extract_asset_lat_lng(db: Session, asset: gov_models.InfrastructureAsset):
+    if asset.geom is not None:
+        try:
+            coords_row = (
+                db.query(
+                    func.ST_Y(func.ST_PointOnSurface(gov_models.InfrastructureAsset.geom)),
+                    func.ST_X(func.ST_PointOnSurface(gov_models.InfrastructureAsset.geom)),
+                )
+                .filter(gov_models.InfrastructureAsset.asset_id == asset.asset_id)
+                .first()
+            )
+            if coords_row and coords_row[0] is not None and coords_row[1] is not None:
+                return float(coords_row[0]), float(coords_row[1])
+        except Exception:
+            pass
+    gps = asset.gps_coordinates
+    if isinstance(gps, dict):
+        coords = gps.get("coordinates")
+        if isinstance(coords, (list, tuple)) and len(coords) >= 2:
+            try:
+                return float(coords[1]), float(coords[0])
+            except (TypeError, ValueError):
+                pass
+    return None, None
+
+
+@router.get("/agents/nearby-assets")
+def get_nearby_assets_for_field(
+    latitude: float = Query(ge=4, le=22),
+    longitude: float = Query(ge=116, le=127),
+    radius_m: int = Query(default=600, ge=25, le=2500),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    List registered infrastructure assets near the field technician's GPS position
+    within authorized district scope so ocular checks can link to asset maintenance.
+    """
+    _assert_role(current_user, *FIELD_ROLES)
+    from government_access import scoped_assets
+    import report_intelligence as intelligence
+
+    intelligence.validate_point(latitude, longitude)
+    candidates = (
+        scoped_assets(db.query(gov_models.InfrastructureAsset), current_user)
+        .filter(gov_models.InfrastructureAsset.registry_status != "retired")
+        .all()
+    )
+
+    items = []
+    for asset in candidates:
+        a_lat, a_lng = _extract_asset_lat_lng(db, asset)
+        if a_lat is None or a_lng is None:
+            continue
+        dist = intelligence.distance_m(latitude, longitude, a_lat, a_lng)
+        if dist <= radius_m:
+            items.append({
+                "asset_id": asset.asset_id,
+                "asset_name": asset.asset_name,
+                "category": asset.category,
+                "barangay": asset.barangay or (asset.barangay_ref.name if asset.barangay_ref else None),
+                "condition_score": asset.condition_score,
+                "registry_status": asset.registry_status,
+                "status": asset.status,
+                "distance_m": round(dist, 1),
+                "latitude": a_lat,
+                "longitude": a_lng,
+            })
+
+    items.sort(key=lambda item: (item["distance_m"], item["asset_id"]))
+    return {"items": items[:25], "radius_m": radius_m}
 
 
 @router.post("/agents/work-orders/{wo_id}/acknowledge")
@@ -2164,82 +2372,355 @@ class AgentFieldReport(BaseModel):
     severity: Optional[str] = "medium"
 
 
+_LEGACY_FIELD_CATEGORY_ALIASES = {
+    "roads": "Roads & Bridges",
+    "road": "Roads & Bridges",
+    "roads & bridges": "Roads & Bridges",
+    "bridges": "Roads & Bridges",
+    "bridge": "Roads & Bridges",
+    "drainage": "Drainage & Flooding",
+    "drainage & flooding": "Drainage & Flooding",
+    "flooding": "Drainage & Flooding",
+    "streetlights": "Street Lighting",
+    "streetlight": "Street Lighting",
+    "street lighting": "Street Lighting",
+    "lighting": "Street Lighting",
+    "water": "Water Pipeline",
+    "water pipeline": "Water Pipeline",
+    "water supply & distribution": "Water Supply & Distribution",
+    "buildings": "Public Facilities",
+    "building": "Public Facilities",
+    "facilities": "Public Facilities",
+    "public facilities": "Public Facilities",
+    "public buildings & facilities": "Public Buildings & Facilities",
+    "safety": "Public Safety Hazards",
+    "public safety hazards": "Public Safety Hazards",
+    "public safety & hazards": "Public Safety & Hazards",
+    "traffic": "Traffic & Road Signs",
+    "traffic & road signs": "Traffic & Road Signs",
+    "electrical": "Electrical Wiring",
+    "electrical wiring": "Electrical Wiring",
+    "waste": "Waste Management",
+    "waste management": "Waste Management",
+}
+
+
 @router.post("/agents/field-report")
 async def submit_field_report(
-    category: str = Form(...),
+    category: Optional[str] = Form(None),
+    categories: Optional[str] = Form(None),
     description: str = Form(...),
     latitude: float = Form(...),
     longitude: float = Form(...),
+    accuracy_m: Optional[float] = Form(None),
     location_string: Optional[str] = Form(None),
     work_order_id: Optional[int] = Form(None),
     severity: Optional[str] = Form("medium"),
+    asset_id: Optional[str] = Form(None),
+    site_visibility: Optional[str] = Form(None),
+    asset_condition: Optional[str] = Form(None),
     image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     """
-    Agent submits a field report from the mobile app.
-    Supports optional image upload and links to GPS position.
+    Agent submits a site ocular report into the full PULSO intake, review, and
+    predictive-maintenance pipeline (1-3 canonical categories, spatial barangay
+    resolution, ReportObservation initialization, review routing, and optional
+    linked work-order + AssetFieldObservation capture).
     """
     _assert_role(current_user, *FIELD_ROLES)
+    import hashlib
+    from datetime import timezone
+    from geoalchemy2.elements import WKTElement
+    import report_intelligence as intelligence
+    from learning_dataset_contract import CATEGORY_LABELS
+    from government_access import require_asset_scope
+
+    # 1. Parse & validate 1..3 canonical categories (preserving backward compat)
+    raw_labels: List[str] = []
+    if categories and categories.strip():
+        raw_cat_text = categories.strip()
+        if raw_cat_text.startswith("["):
+            try:
+                decoded_cats = json.loads(raw_cat_text)
+                if not isinstance(decoded_cats, list):
+                    raise ValueError("Categories JSON must be a list.")
+                raw_labels = [str(c).strip() for c in decoded_cats if str(c).strip()]
+            except (ValueError, TypeError) as exc:
+                raise HTTPException(status_code=422, detail=f"Invalid categories format: {exc}") from exc
+        else:
+            raw_labels = [part.strip() for part in raw_cat_text.split(",") if part.strip()]
+    elif category and category.strip():
+        raw_labels = [part.strip() for part in category.split(",") if part.strip()]
+
+    labels: List[str] = []
+    for item in raw_labels:
+        canonical = item if item in CATEGORY_LABELS else _LEGACY_FIELD_CATEGORY_ALIASES.get(item.lower())
+        if not canonical or canonical not in CATEGORY_LABELS:
+            raise HTTPException(status_code=422, detail=f"Unsupported issue type: {item}")
+        if canonical not in labels:
+            labels.append(canonical)
+
+    if not 1 <= len(labels) <= 3:
+        raise HTTPException(status_code=422, detail="Select between 1 and 3 issue types.")
+
+    clean_desc = (description or "").strip()
+    if len(clean_desc) < 10:
+        raise HTTPException(status_code=422, detail="Findings must be at least 10 characters.")
+    if len(clean_desc) > 5000:
+        raise HTTPException(status_code=422, detail="Findings exceed 5000 characters.")
+
+    intelligence.validate_point(latitude, longitude)
+
+    norm_severity = (severity or "medium").strip().lower()
+    if norm_severity not in {"low", "medium", "high", "critical"}:
+        norm_severity = "medium"
+    sev_score = {"low": 2.5, "medium": 5.0, "high": 7.5, "critical": 9.5}[norm_severity]
+
+    linked_wo = None
+    if work_order_id is not None:
+        linked_wo = _require_assigned_or_dispatcher(db, work_order_id, current_user)
+
+    effective_asset_id = (asset_id or "").strip() or (linked_wo.asset_id if linked_wo else None)
+    linked_asset = None
+    if effective_asset_id:
+        linked_asset = db.get(gov_models.InfrastructureAsset, effective_asset_id)
+        if not linked_asset:
+            raise HTTPException(status_code=404, detail="Linked infrastructure asset not found.")
+        require_asset_scope(db, current_user, linked_asset)
+
+    # 2. Image validation & persistence
     image_url = None
+    raw_image_bytes: Optional[bytes] = None
+    jpeg_image_bytes: Optional[bytes] = None
+    saved_paths: List[str] = []
     if image:
         from PIL import Image, ImageOps, UnidentifiedImageError
-        raw = await image.read(10 * 1024 * 1024 + 1)
-        if len(raw) > 10 * 1024 * 1024:
+        raw_image_bytes = await image.read(10 * 1024 * 1024 + 1)
+        if len(raw_image_bytes) > 10 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="Image exceeds the 10 MB limit")
         try:
-            with Image.open(io.BytesIO(raw)) as source:
+            with Image.open(io.BytesIO(raw_image_bytes)) as source:
                 if source.format not in ("JPEG", "PNG", "WEBP") or source.width * source.height > 24_000_000:
                     raise ValueError("Unsupported image")
                 photo = ImageOps.exif_transpose(source).convert("RGB")
                 photo.load()
         except (UnidentifiedImageError, OSError, ValueError):
             raise HTTPException(status_code=422, detail="A valid JPEG, PNG or WebP image is required")
+        jpeg_buf = io.BytesIO()
+        photo.save(jpeg_buf, format="JPEG", quality=85)
+        jpeg_image_bytes = jpeg_buf.getvalue()
         upload_dir = "uploads/reports"
         os.makedirs(upload_dir, exist_ok=True)
         filename = f"agent_report_{uuid.uuid4().hex}.jpg"
         file_path = os.path.join(upload_dir, filename)
-        photo.save(file_path, format="JPEG", quality=85)
+        with open(file_path, "wb") as handle:
+            handle.write(jpeg_image_bytes)
+        saved_paths.append(file_path)
         image_url = f"/api/uploads/reports/{filename}"
 
-    report = models.Report(
-        resident_id=None,
-        reporter_type="official",
-        submission_source="assisted",
-        category=category,
-        description=description,
-        location_lat=latitude,
-        location_lng=longitude,
-        location_string=location_string or f"{latitude:.5f}, {longitude:.5f}",
-        status="pending_approval",
-        image_url=image_url,
-    )
-    db.add(report)
-    db.flush()
+    now_utc = datetime.now(timezone.utc)
+    now_iso = now_utc.isoformat()
+    clean_accuracy = float(accuracy_m) if accuracy_m is not None and accuracy_m > 0 else None
 
-    # Audit log
-    gov_crud._append_audit(
-        db, trigger_type="report",
-        action=f"Field report submitted by official #{current_user.id}: {category}",
-        actor_id=current_user.id, actor_role=current_user.role,
-        report_id=report.id,
-        details="Location and evidence are stored on the linked report",
-    )
-
-    # If linked to a work order, add a timeline note
-    if work_order_id:
-        gov_crud._append_timeline(
-            db, status="field_report_submitted",
-            actor_id=current_user.id, actor_role=current_user.role,
-            note=f"Agent field report: {category} - {description[:100]}",
-            work_order_id=work_order_id, is_public=True,
+    # 3. Spatial barangay & sector detection
+    loc_barangay = None
+    barangay_id = None
+    sector = None
+    try:
+        from services.spatial_service import locate_point
+        loc_info = locate_point(db, float(latitude), float(longitude))
+        sector = loc_info.get("sector")
+        barangay_id = loc_info.get("barangay_id")
+        loc_barangay = loc_info.get("barangay_display") or loc_info.get("barangay_name")
+    except Exception:
+        pass
+    if not loc_barangay and linked_asset:
+        barangay_id = barangay_id or linked_asset.barangay_id
+        loc_barangay = linked_asset.barangay or (
+            linked_asset.barangay_ref.name if linked_asset.barangay_ref else None
         )
 
-    db.commit()
+    loc_meta = {
+        "source": "device",
+        "device_fix": {
+            "latitude": latitude,
+            "longitude": longitude,
+            "accuracy_m": clean_accuracy,
+            "measured_at": now_iso,
+        },
+        "issue_pin_confirmed": True,
+        "confirmed_at": now_iso,
+        "photo_source": "camera" if jpeg_image_bytes is not None else "unknown",
+        "photo_captured_at": now_iso if jpeg_image_bytes is not None else None,
+        "quality": "device_estimate",
+    }
+
+    point_wkt = WKTElement(f"POINT({longitude} {latitude})", srid=4326)
+    obs_evidence_path = None
+    try:
+        report = models.Report(
+            ticket_id=models.generate_ticket_id(),
+            resident_id=None,
+            reporter_type="official",
+            submission_source="assisted",
+            category=labels[0],
+            categories=labels,
+            description=clean_desc,
+            location_lat=latitude,
+            location_lng=longitude,
+            location=point_wkt,
+            accuracy_m=clean_accuracy,
+            location_metadata=loc_meta,
+            location_string=location_string or f"{latitude:.5f}, {longitude:.5f}",
+            location_barangay=loc_barangay,
+            barangay_id=barangay_id,
+            sector=sector,
+            submitted_urgency=norm_severity,
+            severity_score=sev_score,
+            status="pending_approval",
+            image_url=image_url,
+        )
+        db.add(report)
+        db.flush()
+
+        # Initialize structured Observation + Concern records + review auto-routing
+        intelligence.initialize_observations(
+            db,
+            report,
+            [intelligence.ObservationInput(item_key="issue-1", categories=labels, description=clean_desc)],
+        )
+        report_review.auto_route(db, report)
+
+        gov_crud._append_timeline(
+            db,
+            status="pending_approval",
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+            note=f"Field ocular report logged ({', '.join(labels)})",
+            report_id=report.id,
+            is_public=True,
+        )
+
+        gov_crud._append_audit(
+            db,
+            trigger_type="report",
+            action=f"Field report submitted by official #{current_user.id}: {', '.join(labels)}",
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+            report_id=report.id,
+            details="Location, categories, and evidence stored on linked report",
+        )
+
+        if linked_wo is not None:
+            gov_crud._append_timeline(
+                db,
+                status="field_report_submitted",
+                actor_id=current_user.id,
+                actor_role=current_user.role,
+                note=f"Agent site check ({', '.join(labels)}): {clean_desc[:120]}",
+                work_order_id=linked_wo.id,
+                is_public=True,
+            )
+
+        asset_observation_id = None
+        if linked_asset is not None and (asset_condition or site_visibility):
+            vis = site_visibility if site_visibility in {"visible", "not_visible", "unsafe", "missing"} else "visible"
+            cond = asset_condition if asset_condition in {"defect_observed", "no_defect_observed", "not_assessed"} else "defect_observed"
+            if vis != "visible":
+                cond = "not_assessed"
+
+            evidence_id = None
+            if raw_image_bytes is not None:
+                from asset_evidence_store import MAX_EVIDENCE_BYTES, store_image
+                import asset_inspection_router
+                obs_bytes = (
+                    raw_image_bytes
+                    if len(raw_image_bytes) <= MAX_EVIDENCE_BYTES
+                    else jpeg_image_bytes
+                )
+                if obs_bytes and len(obs_bytes) <= MAX_EVIDENCE_BYTES:
+                    ev_row, obs_evidence_path = store_image(
+                        db,
+                        asset_inspection_router.EVIDENCE_ROOT,
+                        linked_asset.asset_id,
+                        current_user.id,
+                        obs_bytes,
+                    )
+                    db.flush()
+                    evidence_id = ev_row.id
+
+            obs_notes = clean_desc if len(clean_desc) >= 20 else f"Field ocular check: {clean_desc}"
+            boundary_status = "within_recorded_boundary" if barangay_id and barangay_id == linked_asset.barangay_id else "boundary_unavailable"
+            cmd_hash = hashlib.sha256(
+                f"field-report-obs:{current_user.id}:{report.id}:{linked_asset.asset_id}:{uuid.uuid4().hex}".encode()
+            ).hexdigest()
+            pay_hash = command_integrity.request_hash(
+                {
+                    "report_id": report.id,
+                    "asset_id": linked_asset.asset_id,
+                    "visibility": vis,
+                    "condition": cond,
+                    "notes": obs_notes,
+                }
+            )
+            obs_row = gov_models.AssetFieldObservation(
+                id=str(uuid.uuid4()),
+                command_hash=cmd_hash,
+                payload_hash=pay_hash,
+                asset_id=linked_asset.asset_id,
+                source_report_id=report.id,
+                observed_at=now_utc,
+                visibility=vis,
+                condition=cond,
+                latitude=latitude,
+                longitude=longitude,
+                accuracy_m=clean_accuracy,
+                location_metadata=loc_meta,
+                boundary_status=boundary_status,
+                notes=obs_notes,
+                evidence_reference=evidence_id,
+                recorded_by_id=current_user.id,
+                review_status="pending",
+                identity_confirmed=False,
+                location_reviewed=False,
+            )
+            db.add(obs_row)
+            asset_observation_id = obs_row.id
+            gov_crud._append_audit(
+                db,
+                trigger_type="field_inventory",
+                action="First-party field observation recorded from field report",
+                actor_id=current_user.id,
+                actor_role=current_user.role,
+                report_id=report.id,
+                details=f"asset_id={linked_asset.asset_id}; observation_id={obs_row.id}; pending review",
+            )
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        for path in saved_paths:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        if obs_evidence_path is not None:
+            try:
+                obs_evidence_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
     return {
         "success": True,
         "report_id": report.id,
+        "ticket_id": report.ticket_id,
+        "categories": labels,
+        "barangay": report.location_barangay,
+        "asset_id": linked_asset.asset_id if linked_asset else None,
+        "asset_observation_id": asset_observation_id,
         "image_url": image_url,
         "message": "Field report submitted successfully",
     }
@@ -2963,7 +3444,8 @@ def get_today_operations(
     """
     _assert_role(current_user, *GOV_ROLES)
     from operations_workspace import my_work
-    return my_work(db, current_user)
+    from response_cache import cached_gov_read, user_cache_scope
+    return cached_gov_read(('operations_today', user_cache_scope(current_user)), 10.0, lambda: my_work(db, current_user))
 
 
 @router.get("/service-insights")
@@ -2974,16 +3456,18 @@ def read_service_insights(
 ):
     from government_access import require
     from operations_workspace import service_insights
+    from response_cache import cached_gov_read, user_cache_scope
     require(current_user, 'insights')
-    return service_insights(db, current_user, days)
+    return cached_gov_read(('service_insights', days, user_cache_scope(current_user)), 15.0, lambda: service_insights(db, current_user, days))
 
 
 @router.get('/overview')
 def get_operations_overview(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     from government_access import require
     from operations_workspace import operations_overview
+    from response_cache import cached_gov_read, user_cache_scope
     require(current_user, 'overview')
-    return operations_overview(db, current_user)
+    return cached_gov_read(('overview', user_cache_scope(current_user)), 12.0, lambda: operations_overview(db, current_user))
 
 
 # =============================================================================

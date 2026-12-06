@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
 import { cleanDescription, validateDetails } from '../../utils/reportWizardValidation';
 import WizardCardFooter from './WizardCardFooter';
+import NearbyConcernSuggestions from './NearbyConcernSuggestions';
 
 export default function Step4DetailsDuplicate({
   detailsData,
+  locationData,
+  category,
   onDetailsChange,
   onBack,
   onContinue,
@@ -113,6 +116,7 @@ export default function Step4DetailsDuplicate({
         </div>
       </div>
 
+      <NearbyConcernSuggestions location={locationData} categories={category} />
       {/* Pinned Footer: Disabled until required description is valid */}
       <WizardCardFooter
         onBack={onBack}

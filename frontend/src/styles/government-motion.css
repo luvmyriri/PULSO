@@ -1,0 +1,236 @@
+.gov-experience {
+    --gov-move-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Split-text heading mask wrapper (descender-safe overflow clip) */
+.gov-split-word {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    margin-bottom: -.08em;
+    padding-bottom: .08em;
+}
+.gov-split-ch {
+    display: inline-block;
+}
+
+/* The selected theme indicator shares the appearance of the other government controls. */
+.gov-experience :is(.pulso-theme-options, .pulso-theme-cycle) {
+    border-color: var(--gov-rule);
+    background: var(--gov-surface-subtle);
+    box-shadow: none;
+}
+.gov-experience .pulso-theme-cycle { color: var(--gov-brand-orange-ink); }
+.gov-experience .pulso-theme-options {
+    --theme-index: 0;
+    position: relative;
+    gap: 2px;
+    padding: 3px;
+}
+.gov-experience .pulso-theme-options[data-theme-mode="dark"] { --theme-index: 1; }
+.gov-experience .pulso-theme-options[data-theme-mode="system"] { --theme-index: 2; }
+.gov-experience .pulso-theme-options::before {
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: 32px;
+    border: 1px solid var(--gov-rule);
+    border-radius: 8px;
+    background: var(--gov-surface-elevated);
+    translate: calc(var(--theme-index) * 34px) 0;
+    pointer-events: none;
+    content: "";
+}
+.gov-experience .pulso-theme-options > button {
+    z-index: 1;
+    border-color: transparent;
+    color: var(--gov-text-secondary);
+    background: transparent;
+    box-shadow: none;
+}
+.gov-experience .pulso-theme-options > button[aria-pressed="true"] { color: var(--gov-brand-orange-ink); }
+.gov-experience .pulso-theme-toggle svg { color: currentColor; }
+
+/* Unified clip-path active pill layers (tabs, segmented controls, sidebar) */
+.gov-experience [data-tab-motion] {
+    position: relative;
+    isolation: isolate;
+}
+.gov-experience .gov-tab-motion-indicator,
+.gov-experience [data-tab-motion] > .gov-tab-motion-indicator {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.gov-experience [data-tab-motion] > :not(.gov-tab-motion-indicator) {
+    position: relative;
+    z-index: 1;
+}
+.gov-experience :is(.gov-view-tabs, .gov-bi-period)[data-tab-motion] > [data-tab-motion-target] {
+    background: transparent;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+.gov-sidebar > .gov-sidebar__panel {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--gov-chrome);
+}
+.gov-sidebar > :not(.gov-sidebar__panel) {
+    position: relative;
+    z-index: 1;
+}
+
+.gov-sidebar-nav {
+    position: relative;
+    isolation: isolate;
+}
+.gov-sidebar-nav > .gov-sidebar-pill,
+.gov-sidebar-nav > .gov-sidebar-motion-indicator {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+    background: var(--gov-brand-green-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gov-brand-green-edge) 20%, transparent);
+}
+.gov-sidebar-nav > .gov-sidebar-pill-accent {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    pointer-events: none;
+    background: var(--gov-brand-green-edge);
+}
+.gov-sidebar-nav > :not(.gov-sidebar-pill):not(.gov-sidebar-pill-accent):not(.gov-sidebar-motion-indicator) {
+    position: relative;
+    z-index: 1;
+}
+.gov-sidebar-nav[data-sidebar-pill-ready] .gov-sidebar-link__highlight {
+    opacity: 0;
+}
+.gov-sidebar-nav[data-sidebar-pill-ready] .gov-sidebar-link[aria-current="page"],
+.gov-sidebar-nav[data-sidebar-motion] .gov-sidebar-link[aria-current="page"],
+.gov-sidebar-nav[data-sidebar-motion] .gov-sidebar-link[data-sidebar-pending-active] {
+    background: transparent;
+}
+.gov-sidebar-nav[data-sidebar-motion] > .gov-sidebar-pill,
+.gov-sidebar-nav[data-sidebar-motion] > .gov-sidebar-pill-accent {
+    opacity: 0 !important;
+}
+/* Instant Tendly-style active-ink handoff on click while the pill stretches */
+.gov-sidebar-nav .gov-sidebar-link[data-sidebar-pending-active] {
+    color: var(--gov-brand-green-edge);
+    font-weight: 700;
+}
+.gov-sidebar-nav .gov-sidebar-link[data-sidebar-pending-active] > svg {
+    color: inherit;
+}
+.gov-sidebar-nav .gov-sidebar-link[data-sidebar-leaving-active] {
+    color: var(--gov-text);
+    font-weight: 600;
+}
+.gov-sidebar-nav .gov-sidebar-link[data-sidebar-leaving-active] > svg {
+    color: var(--gov-text-secondary);
+}
+.gov-sidebar-nav .gov-sidebar-link[data-sidebar-leaving-active] .gov-sidebar-link__highlight {
+    opacity: 0;
+}
+
+/* Tendly-style instant [data-tip] floating tooltips for rail mode & fold button */
+.gov-sidebar .gov-sidebar-collapse {
+    position: relative;
+}
+.gov-sidebar .gov-sidebar-collapse[data-tip]:is(:hover, :focus-visible):after,
+.gov-sidebar[data-collapsed="true"] [data-tip]:is(:hover, :focus-visible):after {
+    content: attr(data-tip);
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 12px);
+    translate: 0 -50%;
+    z-index: 60;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--gov-text);
+    color: var(--gov-surface);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgb(0 0 0 / .16);
+}
+@media (min-width: 1024px) {
+    .gov-sidebar[data-collapsed="true"] .gov-sidebar-nav {
+        overflow: visible !important;
+    }
+}
+
+/* Clip horizontal route slide overflow cleanly without breaking sticky headers */
+.gov-experience:is([data-sidebar-direction], [data-sidebar-leaving]) :is(.gov-persistent-shell__viewport, .gov-core-workspace__body, .gov-position-workspace .gov-workspace) {
+    overflow-x: clip;
+}
+
+/* Tactile press & smooth surface transitions (GSAP owns spatial motion & crisp sidebar hover) */
+@media (prefers-reduced-motion: no-preference) {
+    .gov-experience :is(
+        .gov-button, .gov-control, .gov-select-trigger, .gov-sidebar-collapse,
+        .gov-sidebar-account__trigger, .gov-view-tabs button,
+        .report-view-switch a, .gov-bi-period button, .pulso-theme-toggle button, .gov-notifications summary,
+        .gov-review-availability summary, .gov-bi-text-link, .gov-bi-export-menu summary, .gov-bi-export-button,
+        .gov-bi-panel :is(summary, button), .gov-global-search :is([data-search-result], button)
+    ) {
+        transition: scale 140ms var(--gov-move-ease), background-color 150ms ease,
+            border-color 150ms ease, color 150ms ease, box-shadow 180ms ease;
+    }
+    .gov-experience .gov-sidebar-link {
+        transition: scale 140ms var(--gov-move-ease);
+    }
+    .gov-experience :is(
+        .gov-button, .gov-control, .gov-select-trigger, .gov-sidebar-collapse,
+        .gov-sidebar-account__trigger, .gov-view-tabs button,
+        .report-view-switch a, .gov-bi-period button, .pulso-theme-toggle button, .gov-notifications summary,
+        .gov-review-availability summary, .gov-bi-text-link, .gov-bi-export-menu summary, .gov-bi-export-button,
+        .gov-bi-panel :is(summary, button), .gov-global-search :is([data-search-result], button),
+        .gov-sidebar-link
+    ):active:not(:disabled, [aria-disabled="true"]) {
+        scale: .975;
+        transition-duration: 85ms;
+    }
+    .gov-experience .pulso-theme-options::before {
+        transition: translate 240ms var(--gov-move-ease);
+    }
+}
+
+/* Circular clip-path theme reveal from toggle button coordinates */
+:root:active-view-transition-type(pulso-theme)::view-transition { pointer-events: none; }
+:root:active-view-transition-type(pulso-theme)::view-transition-old(root) {
+    z-index: 1;
+    animation: none;
+    mix-blend-mode: normal;
+}
+:root:active-view-transition-type(pulso-theme)::view-transition-new(root) {
+    z-index: 2;
+    animation: pulso-theme-wave 450ms cubic-bezier(.65, 0, .35, 1) both;
+    mix-blend-mode: normal;
+}
+@keyframes pulso-theme-wave {
+    from { clip-path: circle(0 at var(--theme-wave-x) var(--theme-wave-y)); }
+    to { clip-path: circle(var(--theme-wave-radius) at var(--theme-wave-x) var(--theme-wave-y)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gov-experience :is(.pulso-theme-toggle button, .gov-sidebar-link, .gov-sidebar-account__trigger):active { scale: none; }
+    .gov-sidebar-nav > .gov-sidebar-pill,
+    .gov-sidebar-nav > .gov-sidebar-pill-accent { display: none; }
+}
+@media (forced-colors: active) {
+    .gov-experience .pulso-theme-options::before { border-color: Highlight; }
+    .gov-sidebar-nav > .gov-sidebar-pill,
+    .gov-sidebar-nav > .gov-sidebar-pill-accent { display: none; }
+}

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovTabs, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate, reportUrl } from '../components/government/GovWorkspace';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
 import OboScheduleModal from '../components/modals/OboScheduleModal';
@@ -25,7 +25,7 @@ export default function OboInspectionsPage() {
         setParams(current => { const next = new URLSearchParams(current); value && value !== 'all' ? next.set(name,value) : next.delete(name); if (['tab','search'].includes(name)) next.delete('page'); return next; }, { replace: name === 'search' });
     }
     function close() { change('obo',''); requestAnimationFrame(() => trigger.current?.focus()); }
-    return <GovWorkspace title="Building inspections" description="Applications, inspection findings and recorded official decisions." actions={<><GovSearch value={search} onChange={value => change('search', value)} placeholder="Search application, applicant or address" /><div className="gov-page-actions__group"><GovButton onClick={records.reload} disabled={records.loading}><RefreshCw size={15} /> Refresh</GovButton>{options.data?.create && <GovButton primary onClick={() => setCreating(true)}><Plus size={15} /> Register application</GovButton>}</div></>}>
+    return <GovWorkspace title="Building inspections" description="Applications, inspection findings and recorded official decisions." onRefresh={records.reload} refreshing={records.loading} actions={<><GovSearch value={search} onChange={value => change('search', value)} placeholder="Search application, applicant or address" />{options.data?.create && <div className="gov-page-actions__group"><GovButton primary onClick={() => setCreating(true)}><Plus size={15} /> Register application</GovButton></div>}</>}>
         <GovTabs label="Inspection queues" value={view} onChange={value => change('tab',value)} items={QUEUES.map(([value,label]) => ({ value,label,count: records.error ? null : records.data?.counts[value] }))} />
         {notice && <p role="status" className="gov-note">{notice}</p>}
         <GovState loading={records.loading && !records.data} error={records.error || options.error} onRetry={() => { records.reload(); options.reload(); }} />

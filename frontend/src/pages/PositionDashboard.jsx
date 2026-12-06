@@ -10,9 +10,9 @@
  * ──────────────────────────────────────────────────────────────────────
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
     AlertTriangle, CheckCircle2, Clock, ChevronRight, ChevronDown,
     GitBranch, Building2, PackageCheck, ShieldCheck, BarChart2,
@@ -22,11 +22,14 @@ import {
     CircleDot, AlertCircle, CheckSquare, Brain
 } from 'lucide-react';
 import GovSidebar from '../components/GovSidebar';
+import { useGovPersistentShell } from '../components/government/GovPersistentShell';
 import GovBreadcrumb from '../components/GovBreadcrumb';
 import GovSystemBanner from '../components/GovSystemBanner';
 import ThemeToggle from '../components/ThemeToggle';
 import GovUserDropdown from '../components/GovUserDropdown';
 import GovNotificationDropdown from '../components/GovNotificationDropdown';
+import ReviewerAvailability from '../components/government/ReviewerAvailability';
+import ErrorBoundary from '../components/ErrorBoundary';
 import './position-dashboard.css';
 import { useTheme } from '../contexts/ThemeContext';
 import { getAuthToken, getAuthUser } from '../utils/authSession';
@@ -664,10 +667,16 @@ const PositionDashboard = () => {
     const role = currentUser?.role || 'dispatcher';
     const config = ROLE_CONFIG[role] || ROLE_CONFIG['dispatcher'];
     const firstName = currentUser?.full_name?.split(' ')[0] || 'Officer';
+    const reduceMotion = useReducedMotion();
+    const shell = useGovPersistentShell();
+    const inShell = Boolean(shell);
+    useLayoutEffect(() => {
+        shell?.resetSlots?.();
+    }, [shell]);
 
     return (
-        <div className="gov-workspace-shell">
-            <GovSidebar currentUser={currentUser} activeTab="dashboard" />
+        <div className="gov-workspace-shell gov-dashboard-surface gov-position-workspace">
+            {!inShell && <GovSidebar currentUser={currentUser} activeTab="dashboard" />}
 
             <div className="gov-workspace">
                 <GovSystemBanner autoOffline={true} />
@@ -683,7 +692,7 @@ const PositionDashboard = () => {
                         </div>
                         <ThemeToggle />
                         <GovNotificationDropdown />
-                        <GovUserDropdown currentUser={currentUser} />
+                        {inShell ? <ReviewerAvailability userId={currentUser?.id} /> : <GovUserDropdown currentUser={currentUser} />}
                     </div>
                 </header>
 
@@ -693,13 +702,16 @@ const PositionDashboard = () => {
 
                         {/* Role Banner */}
                         <motion.div
-                            initial={{ opacity: 0, y: -10 }}
+                            initial={reduceMotion ? false : { opacity: .85, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className={`relative overflow-hidden rounded-2xl p-6 mb-6 bg-gradient-to-br ${config.gradient} text-white shadow-lg`}
+                            transition={{ duration: .28, ease: [.2, .65, .3, 1] }}
+                            className="gov-position-role-banner relative overflow-hidden rounded-2xl p-6 mb-6"
                         >
                             {/* Spline Background */}
-                            <div className="absolute -top-10 -left-10 -right-20 -bottom-20 z-0 opacity-40 mix-blend-overlay pointer-events-none">
-                                <Spline scene={theme === 'dark' ? DARK_SCENE : LIGHT_SCENE} onError={(e) => console.warn('Spline background error:', e)} />
+                            <div className="gov-position-role-banner__art" aria-hidden="true">
+                                {reduceMotion ? <img src="/caloocan-skyline-illustration.png" alt="" /> : <ErrorBoundary key={theme} fallback={<img src="/caloocan-skyline-illustration.png" alt="" />}>
+                                    <Spline scene={theme === 'dark' ? DARK_SCENE : LIGHT_SCENE} />
+                                </ErrorBoundary>}
                             </div>
 
                             <div className="relative z-10 flex items-center justify-between flex-wrap gap-4">

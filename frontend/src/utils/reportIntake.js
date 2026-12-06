@@ -40,6 +40,10 @@ const iso = value => {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 };
 
+export function isReportCameraPhoto(photo) {
+  return photo?.source === 'camera' && Boolean(iso(photo.capturedAt));
+}
+
 export function hasReportLocation(location = {}) {
   if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)
       || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180) return false;

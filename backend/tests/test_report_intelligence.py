@@ -84,8 +84,10 @@ def test_confirmed_pin_without_coordinates_is_rejected_before_upload_or_write(co
 
 def test_unknown_issue_location_stays_unconfirmed_and_has_no_accuracy(connected):
     client,_,_,_=connected
-    result=client.post('/api/reports',data=dict(category='Roads & Bridges',description='FAKE report with an unknown issue location.'),
-        files={'image':('FAKE.png',b'\x89PNG\r\n\x1a\nFAKE fixture','image/png')})
+    from tests.test_resident_government_integration import capture_metadata, simulated_capture
+    result=client.post('/api/reports',data=dict(category='Roads & Bridges',description='FAKE report with an unknown issue location.',
+        location_metadata=capture_metadata()),
+        files=simulated_capture())
     assert result.status_code==201,result.text
     value=result.json()
     assert value['location_lat'] is None and value['location_lng'] is None

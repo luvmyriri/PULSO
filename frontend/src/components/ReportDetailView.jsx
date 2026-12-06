@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import ResidentInformationReply from './ResidentInformationReply';
-import { API_BASE_URL } from '../utils/apiBase';
+import useReportEvidencePhoto from '../hooks/useReportEvidencePhoto';
 import { useGovernmentData } from '../utils/governmentApi';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -89,7 +89,6 @@ function ReportDetailViewContent({
     const containerRef = useRef(null);
     const [imageFailed, setImageFailed] = useState(false);
     const activity = useGovernmentData(Number.isInteger(Number(report.id)) && !report.is_sample ? `/api/reports/${report.id}/timeline` : null);
-    useEffect(() => { setImageFailed(false); }, [report.id, report.image_url]);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -163,7 +162,8 @@ function ReportDetailViewContent({
 
     // Primary evidence photo
     const imageSource = report.image_url || report.media_urls?.[0] || report.photos?.[0] || null;
-    const evidencePhotoUrl = imageSource?.startsWith('/') ? `${API_BASE_URL}${imageSource}` : imageSource;
+    const evidencePhotoUrl = useReportEvidencePhoto(report.is_sample ? null : report.id, imageSource);
+    useEffect(() => { setImageFailed(false); }, [report.id, evidencePhotoUrl]);
     // Retain the server-confirmed reply status while the detail refresh is pending
     // or unavailable. A newer report revision takes precedence over this receipt.
     const confirmedStatus = informationReceipt?.previousUpdatedAt === report.updated_at ? informationReceipt?.status : null;

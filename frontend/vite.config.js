@@ -100,6 +100,42 @@ export default defineConfig(({ mode }) => {
         next();
       });
     }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (!normalized.includes('/node_modules/')) return undefined;
+          if (normalized.includes('/node_modules/exceljs/')) return 'vendor-excel';
+          if (
+            normalized.includes('/node_modules/three/')
+            || normalized.includes('/node_modules/@react-three/')
+            || normalized.includes('/node_modules/@splinetool/')
+          ) {
+            return 'vendor-3d';
+          }
+          if (normalized.includes('/node_modules/@react-google-maps/')) return 'vendor-maps';
+          if (
+            normalized.includes('/node_modules/gsap/')
+            || normalized.includes('/node_modules/framer-motion/')
+          ) {
+            return 'vendor-motion';
+          }
+          if (normalized.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+          if (
+            normalized.includes('/node_modules/react/')
+            || normalized.includes('/node_modules/react-dom/')
+            || normalized.includes('/node_modules/react-router/')
+            || normalized.includes('/node_modules/react-router-dom/')
+            || normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
   }
   }
 })

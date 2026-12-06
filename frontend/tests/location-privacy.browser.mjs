@@ -37,7 +37,7 @@ function App(){
   {mode==='map' ? <MapStep isMapLoaded locationData={locationData} onLocationChange={onLocationChange} onBack={()=>{}} onContinue={()=>{}} />
    : mode==='camera' ? <CameraStep locationData={locationData} onLocationChange={onLocationChange} evidenceData={evidenceData} onEvidenceChange={onEvidenceChange} onBack={()=>{}} onContinue={()=>{}} />
    : mode==='quick' ? <QuickReport isOpen onClose={()=>{}} theme={window.__theme} structuredAddress={address} reportLocation={{lat:14.7566,lng:121.045,accuracy:15,source:'device-gps',deviceFix:{latitude:14.7566,longitude:121.045,accuracy_m:15}}} />
-   : mode==='viewfinder' ? <CameraModal isOpen side="ISSUE" onClose={()=>{}} onCapture={()=>{}} metadata={{structuredAddress:address,location:{lat:14.7566,lng:121.045,accuracy:15}}} />
+   : mode==='viewfinder' ? <CameraModal isOpen side="ISSUE" onClose={()=>{window.__cameraClosed = true;}} onCapture={(file, ai)=>{window.__captured = { size: file?.size, type: file?.type, ai };}} metadata={{structuredAddress:address,location:{lat:14.7566,lng:121.045,accuracy:15}}} />
    : <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4"><Panel address={address} status="OK" /></div>}
  </I18nextProvider>;
 }
@@ -183,13 +183,27 @@ try {
     await page.getByRole('button', { name: 'Zoom 2x', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('button[aria-label="Zoom 2x"]')?.className.includes('bg-white text-black'));
     await page.waitForTimeout(250);
-    assert.equal(await page.getByText(/Reported accuracy: 15 m/).count(), 0);
+    assert.equal(await page.getByText(/Reported accuracy: 15 m/).count(), 1);
     const watermark = page.locator('[data-camera-watermark]');
     await watermark.waitFor();
-    assert.match(await watermark.innerText(), /PULSO/);
+    assert.match(await watermark.innerText(), /Acacia Road/);
     assert.match(await watermark.innerText(), /Lat 14\.756600 · Lng 121\.045000/);
     assert.doesNotMatch(await watermark.innerText(), /PRIVATE/);
+    const watermarkText = await watermark.innerText();
+    assert.match(watermarkText, /PULSO · Caloocan City\s+\w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s+[AP]M PHT/);
+    const stamp = await watermark.boundingBox();
+    const videoBox = await page.locator('video').boundingBox();
+    const controls = await page.locator('footer').last().boundingBox();
+    assert.ok(stamp.x >= videoBox.x && stamp.y + stamp.height <= videoBox.y + videoBox.height + 1);
+    assert.ok(stamp.y + stamp.height <= controls.y + 1, 'All watermark details must stay above the camera controls.');
+    assert.equal(await watermark.evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+    assert.deepEqual(await page.evaluate(() => window.__watermarkText), []);
     await page.screenshot({ path: join(screenshots, 'camera-top-zoom-watermark-640.png'), fullPage: true });
+    await page.route('**/api/reports/analyze', route => route.fulfill({ json:{ category:'Roads & Drainage' } }));
+    await page.getByRole('button', { name:'Take photo', exact:true }).click();
+    await page.waitForFunction(() => Boolean(window.__captured) && window.__cameraClosed === true);
+    assert.equal(await page.getByRole('button', { name:'Use this photo', exact:true }).count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.__watermarkText), []);
     assert.deepEqual(errors, []);
     console.log('PASS: GPS recentering, lookup failure/denial, stale-response protection, precise Plus Codes, coordinate copying, one-row GPS metadata, bilingual themes, top-bar zoom, and camera watermark without a duplicate location notice.');
 } finally {

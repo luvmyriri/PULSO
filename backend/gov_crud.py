@@ -279,7 +279,12 @@ def _sync_report_status(db: Session, report_id: int, new_status: str, actor_id: 
     # Asset and records effects follow the independently verified resolution.
     if new_status == "resolved":
         # Find linked work orders to identify the asset
-        work_orders = db.query(gov_models.WorkOrder).filter(gov_models.WorkOrder.report_id == report_id).all()
+        from report_reopening import prior_terminal_work_ids
+        previous_work = prior_terminal_work_ids(db, report_id)
+        work_query = db.query(gov_models.WorkOrder).filter(gov_models.WorkOrder.report_id == report_id)
+        if previous_work:
+            work_query = work_query.filter(gov_models.WorkOrder.id.notin_(previous_work))
+        work_orders = work_query.all()
         for wo in work_orders:
             if wo.asset_id:
                 # a) Add Maintenance History Log (Triggers AHS recovery/prediction)
@@ -365,10 +370,19 @@ def create_work_order(
         command_integrity.check_version(report.version, expected_report_version)
         if report.status != "approved_internal":
             raise HTTPException(status_code=409, detail="Report must be approved before a work order is created")
+        from report_reopening import prior_terminal_work_ids
+        prior_work = prior_terminal_work_ids(db, report.id)
         existing_work = db.query(gov_models.WorkOrder.id).filter(
             gov_models.WorkOrder.report_id == report.id,
             gov_models.WorkOrder.status != "cancelled",
-        ).first()
+        )
+        if prior_work:
+            # Prior verified work remains immutable; a reopened case starts a
+            # new authorized work order, never resumes a completed one.
+            from sqlalchemy import and_
+            existing_work = existing_work.filter(~and_(gov_models.WorkOrder.status == 'completed',
+                gov_models.WorkOrder.id.in_(prior_work)))
+        existing_work = existing_work.first()
         if existing_work:
             raise HTTPException(status_code=409, detail="Report already has a work order")
         if report:
@@ -2107,6 +2121,14 @@ def promote_work_order_to_project(
 # Management Dashboard Support (Archival & Documents)
 # ─────────────────────────────────────────────────────────────────────────────
 
+def report_category_filter(category):
+    """Match one recorded category without multiplying a report into several rows."""
+    from sqlalchemy import cast
+    from sqlalchemy.dialects.postgresql import JSONB
+    return or_(models.Report.category == category,
+               cast(models.Report.categories, JSONB).contains([category]))
+
+
 def list_reports_archive(
     db: Session, 
     skip: int = 0, 
@@ -2134,7 +2156,7 @@ def list_reports_archive(
         q = q.filter(Report.status.in_(["resolved", "rejected", "closed"]))
     
     if category:
-        q = q.filter(Report.category == category)
+        q = q.filter(report_category_filter(category))
         
     if search:
         s = f"%{search}%"
@@ -2707,21 +2729,24 @@ def verify_work_order_inspection(
     request_digest: Optional[str] = None,
     expected_report_version: Optional[int] = None,
 ) -> Dict[str, Any]:
-    wo = db.query(gov_models.WorkOrder).filter(gov_models.WorkOrder.id == wo_id).with_for_update().first()
+    wo = db.query(gov_models.WorkOrder).filter(gov_models.WorkOrder.id == wo_id).with_for_update().populate_existing().first()
     if not wo:
         raise HTTPException(status_code=404, detail="Work order not found")
 
     if wo.report_id:
+        # Serialize the aggregate resolution decision across linked work orders.
+        # Refresh objects already read by route authorization before acquiring locks.
+        report = db.query(models.Report).filter(models.Report.id == wo.report_id).with_for_update().populate_existing().one()
         receipt = command_integrity.find_receipt(
             db, actor_id=inspector_id, operation="work_order_verify_inspection",
             report_id=wo.report_id, key=idempotency_key, digest=request_digest,
         )
         if receipt:
+            if receipt.resource_id != wo.id:
+                raise HTTPException(status_code=409, detail="Idempotency-Key was already used for another work order")
             return receipt.result_json
         if expected_report_version is not None:
-            rep = db.query(models.Report).filter(models.Report.id == wo.report_id).first()
-            if rep:
-                command_integrity.check_version(rep.version, expected_report_version)
+            command_integrity.check_version(report.version, expected_report_version)
 
     if wo.status != "completed_pending_review":
         raise HTTPException(status_code=409, detail="Work order must await independent completion review")
@@ -2806,12 +2831,9 @@ def verify_work_order_inspection(
         details=f"Passed: {data.passed} | Notes: {data.notes}"
     )
 
-    db.commit()
-    db.refresh(wo)
-    db.refresh(inspection)
-
+    db.flush()
     res = {
-        "work_order": enrich_work_order(wo, db),
+        "work_order": gov_schemas.WorkOrderResponse.model_validate(enrich_work_order(wo, db)).model_dump(mode="json"),
         "inspection": {
             "id": inspection.id,
             "work_order_id": inspection.work_order_id,
@@ -2829,7 +2851,9 @@ def verify_work_order_inspection(
             report_id=wo.report_id, key=idempotency_key, digest=request_digest,
             resource_id=wo.id, result_json=res,
         )
-        db.commit()
+    # State, evidence decision, audit, learning outcome, outbox and retry receipt
+    # must survive together. A failed receipt cannot leave a completed decision.
+    db.commit()
     return res
 
 

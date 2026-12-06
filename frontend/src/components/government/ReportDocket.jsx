@@ -9,7 +9,7 @@ import ReportPriority from './ReportPriority';
 import ReportRouting from './ReportRouting';
 import ReportLocationPreview from '../maps/ReportLocationPreview';
 import './report-docket.css';
-import { API_BASE_URL } from '../../utils/apiBase';
+import useReportEvidencePhoto from '../../hooks/useReportEvidencePhoto';
 import { getStatusDescriptor } from '../../utils/reportWorkflow';
 
 const ACTIONS = {
@@ -82,7 +82,8 @@ export default function ReportDocket({ selected, onClose, onChanged, mapContext 
             setNotice(action === 'take' ? 'Report added to My Work.' : `${ACTIONS[action].label}: saved.`); refresh();
         } catch (e) { if (e.status === 409) retry.current = null; setError(e.message); } finally { setBusy(false); }
     }
-    const image = report?.photo_url || selected.image_url;
+    const image = useReportEvidencePhoto(selected.id, report?.photo_url || selected.image_url);
+    useEffect(() => { setFailedImage(false); }, [image]);
     const actions = docket.data?.allowed_actions || [];
     const footerActions = actions.filter(value => value !== 'take');
     const routing = docket.data?.referral_permissions || {};
@@ -108,7 +109,7 @@ export default function ReportDocket({ selected, onClose, onChanged, mapContext 
                 {operations.review_owner_id && !operations.owner_available && <p>The assigned account is inactive or suspended. A coordinator should reassign this review.</p>}
             </section>
             <section className="report-docket-summary"><div><h3>Severity grade</h3>{docket.data.can_grade_priority && <button type="button" className="gov-text-button" onClick={() => start('priority')}>{operations.priority_grade ? 'Review grade' : 'Set grade'}</button>}</div><ReportPriority grade={operations.priority_grade} />{operations.priority_reason && <p>{operations.priority_reason}</p>}<small>{operations.priority_reviewed_by ? `Reviewed by ${operations.priority_reviewed_by} · ${formatDate(operations.priority_reviewed_at)}` : 'Awaiting staff assessment'}</small>{operations.next_review_at && <small>Review due {formatDate(operations.next_review_at)}</small>}<small>AI urgency: {report.ai_urgency || 'Not assessed'}</small></section>
-            <h3>Evidence</h3>{image && !failedImage ? <a href={image.startsWith('http') ? image : `${API_BASE_URL}${image.startsWith('/') ? '' : '/'}${image}`} target="_blank" rel="noreferrer" aria-label="Open evidence image in full"><img className="report-docket-evidence" src={image.startsWith('http') ? image : `${API_BASE_URL}${image.startsWith('/') ? '' : '/'}${image}`} alt={`Submitted evidence for ${selected.ticket_id}`} onError={() => setFailedImage(true)} /></a> : <div className="report-docket-evidence-unavailable">{failedImage ? 'Evidence image is unavailable.' : 'No evidence image recorded.'}</div>}
+            <h3>Evidence</h3>{image && !failedImage ? <a href={image} target="_blank" rel="noreferrer" aria-label="Open evidence image in full"><img className="report-docket-evidence" src={image} alt={`Submitted evidence for ${selected.ticket_id}`} onError={() => setFailedImage(true)} /></a> : <div className="report-docket-evidence-unavailable">{failedImage ? 'Evidence image is unavailable.' : 'No evidence image recorded.'}</div>}
             <h3>{report.categories?.length ? report.categories.join(' + ') : report.category}</h3><p>{report.description}</p>
             <ReportConcernReview key={report.id} reportId={report.id} onChanged={refresh} />
             {!mapContext && <ReportLocationPreview report={report} />}

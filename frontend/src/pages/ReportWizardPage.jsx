@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGoogleMaps } from '../contexts/GoogleMapsContext';
-import { finishReportIntake, locationEvidence, hasReportLocation, submitReportIntake, pendingReportIntake, recoverReportIntake } from '../utils/reportIntake';
+import { finishReportIntake, locationEvidence, hasReportLocation, isReportCameraPhoto, submitReportIntake, pendingReportIntake, recoverReportIntake } from '../utils/reportIntake';
 import useResidentReportDraft, {useReportDraftPrincipal} from '../hooks/useResidentReportDraft';
 import {packResidentPhoto,unpackResidentPhoto,reportDraftPrincipal} from '../utils/residentReportDraft';
 import ResidentDraftStatus from '../components/report-wizard/ResidentDraftStatus';
@@ -23,7 +23,8 @@ import Step6ReviewConsent from '../components/report-wizard/Step6ReviewConsent';
 import { Home } from 'lucide-react';
 
 function wizardForm(data) {
-  const saved=data?.formData || {}, savedLocation=saved.location || {}, restored=unpackResidentPhoto(data?.photo);
+  const saved=data?.formData || {}, savedLocation=saved.location || {};
+  const restored=unpackResidentPhoto(isReportCameraPhoto(data?.photo?.provenance) ? data.photo : null);
   const rawArea=savedLocation.barangay;
   const area=typeof rawArea==='string'?rawArea:rawArea?.name || rawArea?.displayName || '';
   return {
@@ -56,19 +57,22 @@ export default function ReportWizardPage() {
   const [isHelpGuideOpen,setIsHelpGuideOpen]=useState(false);
   const [pendingSubmission,setPendingSubmission]=useState(false);
   const [formData,setFormData]=useState(()=>wizardForm(null));
+  const lastAiPrefillRef = useRef({ category: null, description: '' });
   const principal=useReportDraftPrincipal();
   const stepSection=useRef(null);
   const {category,location:issueLocation,details,contact,evidence}=formData;
   const storedEvidence=useMemo(()=>({source:evidence.source,capturedAt:evidence.capturedAt,
-    photoDeviceFix:evidence.photoDeviceFix,aiCategorySuggestion:evidence.aiCategorySuggestion,aiConfidence:evidence.aiConfidence}),
-    [evidence.source,evidence.capturedAt,evidence.photoDeviceFix,evidence.aiCategorySuggestion,evidence.aiConfidence]);
+    photoDeviceFix:evidence.photoDeviceFix,photoLocationRequest:evidence.photoLocationRequest,
+    aiCategorySuggestion:evidence.aiCategorySuggestion,aiConfidence:evidence.aiConfidence}),
+    [evidence.source,evidence.capturedAt,evidence.photoDeviceFix,evidence.photoLocationRequest,evidence.aiCategorySuggestion,evidence.aiConfidence]);
   const draftData=useMemo(()=>({currentStep,maxStepReached,
     formData:{category,location:issueLocation,details,contact,evidence:storedEvidence},
     photo:packResidentPhoto(evidence.file,storedEvidence)}),
     [currentStep,maxStepReached,category,issueLocation,details,contact,storedEvidence,evidence.file]);
   const restoreDraft=useCallback(value=>{
-    setFormData(wizardForm(value));
-    setCurrentStep(firstStepRequested.current?1:Math.min(5,Math.max(1,Number(value?.currentStep)||1)));
+    const restored=wizardForm(value);
+    setFormData(restored);
+    setCurrentStep(firstStepRequested.current || !restored.evidence.file ? 1 : Math.min(5,Math.max(1,Number(value?.currentStep)||1)));
     setMaxStepReached(Math.min(5,Math.max(1,Number(value?.maxStepReached)||1)));
     setAnnouncement('');
     if(value)firstStepRequested.current=false;
@@ -172,22 +176,10 @@ export default function ReportWizardPage() {
       setSubmissionError(t('reportAutomation.locationMissing'));
       return;
     }
-    let evidenceFile = formData.evidence.file;
-    if (!evidenceFile) {
-      try {
-        const fallbackUrl = formData.evidence.previewUrl || formData.evidence.previewDataUrl;
-        const res = fallbackUrl ? await fetch(fallbackUrl) : null;
-        if (res?.ok) {
-          const blob = await res.blob();
-          evidenceFile = new File([blob], formData.evidence.fileName || 'evidence.jpg', { type: blob.type || 'image/jpeg' });
-        }
-      } catch (e) {
-        console.warn('Could not rehydrate evidence file:', e);
-      }
-    }
-    if (!evidenceFile) {
+    const evidenceFile = formData.evidence.file;
+    if (!evidenceFile || !isReportCameraPhoto(formData.evidence)) {
       setCurrentStep(1);
-      setSubmissionError('Please attach or take a photo of the concern before submitting.');
+      setSubmissionError(t('residentDraft.livePhotoRequired'));
       return;
     }
     setIsSubmitting(true);
@@ -206,7 +198,7 @@ export default function ReportWizardPage() {
           category: categoriesToSubmit[0], categories: categoriesToSubmit,
           description: formData.details.description,
           lat: formData.location.lat, lng: formData.location.lng,
-          location_string: [formData.location.address, formData.location.landmark?.trim()].filter(Boolean).join(' Â· '),
+          location_string: [formData.location.address, formData.location.landmark?.trim()].filter(Boolean).join(' · '),
           location_barangay: formData.location.barangay || '',
           location_metadata: locationEvidence(formData.location, formData.evidence),
           urgency: formData.details.urgency || 'medium',
@@ -214,7 +206,7 @@ export default function ReportWizardPage() {
           contact_email: formData.contact?.email, contact_phone: formData.contact?.phone,
           submission_source: token ? 'web_resident' : 'web_guest',
         },
-        image: evidenceFile || formData.evidence.file, token, apiBase: API_BASE_URL, draftKey: 'wizard',
+        image: evidenceFile, token, apiBase: API_BASE_URL, draftKey: 'wizard',
       });
       await acceptReceipt(lastSuccessData,token);
     } catch (err) {
@@ -352,15 +344,19 @@ export default function ReportWizardPage() {
                   setFormData(p => {
                     const resolvedEv = typeof ev === 'function' ? ev(p.evidence) : ev;
                     const updated = { ...p, evidence: resolvedEv };
-                    if (resolvedEv?.autoDescription) {
+                    const prevAiDesc = p.evidence?.autoDescription || lastAiPrefillRef.current.description;
+                    const prevAiCat = p.evidence?.aiCategorySuggestion || lastAiPrefillRef.current.category;
+                    if (resolvedEv?.autoDescription && (!p.details.description || p.details.description === prevAiDesc)) {
                       updated.details = {
                         ...p.details,
                         description: resolvedEv.autoDescription,
                         urgency: resolvedEv.urgency || p.details.urgency || 'medium',
                       };
+                      lastAiPrefillRef.current.description = resolvedEv.autoDescription;
                     }
-                    if (resolvedEv?.aiCategorySuggestion) {
+                    if (resolvedEv?.aiCategorySuggestion && (!p.category || p.category === prevAiCat)) {
                       updated.category = resolvedEv.aiCategorySuggestion;
+                      lastAiPrefillRef.current.category = resolvedEv.aiCategorySuggestion;
                     }
                     return updated;
                   });

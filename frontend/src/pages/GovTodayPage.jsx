@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, RefreshCw, Download } from 'lucide-react';
+import { ArrowUpRight, Download } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovStatus, GovState, GovTabs, GovTable, GovDetail, formatDate } from '../components/government/GovWorkspace';
 import { useGovernmentData } from '../utils/governmentApi';
 import { exportWorkQueueToXLSX } from '../utils/xlsxExport';
@@ -39,7 +39,7 @@ export default function GovTodayPage() {
         }
     }
 
-    return <GovWorkspace className="gov-today-workspace" title="My work" description="Assigned tasks and decisions waiting for your review." actions={<>
+    return <GovWorkspace className="gov-today-workspace" title="My work" description="Assigned tasks and decisions waiting for your review." onRefresh={reload} refreshing={loading} actions={<>
         <GovSearch value={search} onChange={v => change('search', v)} placeholder="Search ticket, task or location" />
         <div className="gov-page-actions__group">
             {fetchedAt && <span className="gov-muted">Updated {fetchedAt.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}</span>}
@@ -52,7 +52,6 @@ export default function GovTodayPage() {
                 <Download size={14} aria-hidden="true" />
                 <span>{exporting ? 'Exporting…' : 'Export'}</span>
             </GovButton>
-            <GovButton onClick={reload} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Refresh</GovButton>
         </div>
     </>}>
         <GovTabs label="Work queues" value={bucket} onChange={v => { change('bucket', v); }} items={BUCKETS.map(b => ({ ...b, count: error || !data ? null : b.value === 'all' ? items.length : b.value === 'review_overdue' ? items.filter(reviewOverdue).length : data.inbox_counts?.[b.value] || 0 }))} />

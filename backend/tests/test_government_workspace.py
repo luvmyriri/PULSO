@@ -53,6 +53,115 @@ def context(clean_postgis):
     app.dependency_overrides.pop(get_db, None)
 
 
+def test_global_search_groups_shared_references_and_scopes_records(context):
+    client, sessions, tokens = context
+    with sessions() as db:
+        db.get(models.Official, 1).primary_jurisdiction = [1]
+        db.get(models.Official, 4).primary_jurisdiction = [1]
+        db.get(models.Report, 1).ticket_id = 'PUL-QA-001'
+        db.get(models.Report, 2).ticket_id = 'PUL-QA-001-OTHER-OWNER'
+        db.get(models.Report, 3).ticket_id = 'PUL-QA-001-OUTSIDE'
+        db.get(models.Report, 3).barangay_id = 2
+        db.add_all([
+            gm.WorkOrder(id=81, wo_number='WO-QA-001', title='Pavement repair', district_id=1, assigned_to_id=4, report_id=1),
+            gm.WorkOrder(id=82, wo_number='WO-QA-001-OTHER-OWNER', title='Drainage repair', district_id=1, assigned_to_id=5, report_id=2),
+            gm.WorkOrder(id=83, wo_number='WO-QA-001-OUTSIDE', title='Outside repair', district_id=2, report_id=3),
+        ])
+        db.commit()
+
+    def groups_for(actor, term='001'):
+        response = client.get('/api/gov/search', headers=tokens[actor], params={'q': term})
+        assert response.status_code == 200, response.text
+        assert response.headers['cache-control'] == 'no-store'
+        return {group['module']: group['items'] for group in response.json()['groups']}
+
+    chief = groups_for('chief')
+    assert {record['url'] for record in chief['reports']} == {'/gov/reports/1', '/gov/reports/2'}
+    assert {record['url'] for record in chief['work-orders']} == {'/gov/work-orders?wo=81', '/gov/work-orders?wo=82'}
+    assert groups_for('chief', 'pavement repair')['work-orders'][0]['reference'] == 'WO-QA-001'
+    assert not groups_for('chief', '%01')
+    field = groups_for('field')
+    assert [record['url'] for record in field['reports']] == ['/gov/reports/1']
+    assert [record['url'] for record in field['work-orders']] == ['/gov/work-orders?wo=81']
+
+    with sessions() as db:
+        restricted_role = models.SystemRole(name='FAKE search deny', capabilities={'reports': [], 'work_orders': []})
+        db.add(restricted_role)
+        db.flush()
+        db.get(models.Official, 1).role_id = restricted_role.id
+        db.commit()
+    restricted = groups_for('chief')
+    assert 'reports' not in restricted and 'work-orders' not in restricted
+    assert client.get('/api/gov/search?q=001', headers=tokens['owner']).status_code == 403
+
+
+def test_global_search_document_link_retains_confidentiality_and_district_scope(context):
+    client, sessions, tokens = context
+    with sessions() as db:
+        clerk = db.get(models.Official, 2)
+        clerk.primary_jurisdiction = [1]
+        role = models.SystemRole(name='FAKE records viewer', capabilities={'records': ['view']})
+        db.add(role)
+        db.flush()
+        clerk.role_id = role.id
+        db.add_all([
+            gm.WorkOrder(id=81, wo_number='FAKE-DOC-NORTH', title='Permitted work', district_id=1),
+            gm.WorkOrder(id=82, wo_number='FAKE-DOC-SOUTH', title='Outside work', district_id=2),
+        ])
+        db.flush()
+        for id, target, classification in [(1, 81, 'Restricted'), (2, 81, 'Confidential'), (3, 82, 'Restricted')]:
+            db.add(gm.SystemDocument(id=id, file_name=f'site-survey-{id}.pdf', file_path=f'/private/{id}.pdf',
+                file_size_bytes=100, sha256_hash=str(id), document_type='survey_report', target_model='WorkOrder',
+                target_id=target, uploader_id=6, confidentiality=classification))
+        db.commit()
+    headers = tokens['clerk']
+    response = client.get('/api/gov/search', headers=headers, params={'q': 'site survey'})
+    assert response.status_code == 200, response.text
+    results = next(group['items'] for group in response.json()['groups'] if group['module'] == 'records')
+    assert results == [{'reference': 'site-survey-1.pdf', 'title': 'survey_report',
+                        'url': '/gov/records-workspace?view=documents&document=1&selected=1'}]
+    for id in (1, 2, 3):
+        response = client.get('/api/gov/records-workspace', headers=headers, params={'document': id})
+        assert response.status_code == 200, response.text
+        assert [row['id'] for row in response.json()['items']] == ([1] if id == 1 else [])
+
+
+@pytest.mark.parametrize('path,record_status,extra_params', [
+    ('/api/gov/reports', 'pending', {}),
+    ('/api/gov/reports', 'resolved', {'status':'all'}),
+    ('/api/gov/reports-archive', 'resolved', {}),
+    ('/api/gov/reports-archive', 'pending', {'status':'pending'}),
+])
+def test_category_filters_match_secondary_concerns_without_duplicates_or_scope_leaks(context,path,record_status,extra_params):
+    client,sessions,tokens=context
+    with sessions() as db:
+        db.get(models.Official,1).primary_jurisdiction=[1]
+        first=db.get(models.Report,1)
+        first.category='Roads';first.categories=['Roads','Drainage'];first.status=record_status
+        legacy=db.get(models.Report,2)
+        legacy.category='Drainage';legacy.categories=[];legacy.status=record_status
+        other=db.get(models.Report,3)
+        other.category='Roads';other.categories=['Roads','Drainage obstruction'];other.status=record_status
+        db.add_all([
+            models.Report(id=4,ticket_id='SAMPLE-OUTSIDE',category='Roads',categories=['Roads','Drainage'],status=record_status,barangay_id=2),
+            models.Report(id=5,ticket_id='SAMPLE-UNKNOWN-AREA',category='Drainage',categories=['Drainage'],status=record_status),
+        ])
+        db.commit()
+    params={**extra_params,'category':'Drainage'}
+    response=client.get(path,params=params,headers=tokens['chief'])
+    assert response.status_code==200,response.text
+    rows=response.json()
+    assert len(rows)==2 and {r['id'] for r in rows}=={1,2}
+    assert next(r for r in rows if r['id']==1)['categories']==['Roads','Drainage']
+    assert next(r for r in rows if r['id']==2)['categories']==['Drainage']
+    pages=[client.get(path,params={**params,'limit':1,'skip':skip},headers=tokens['chief']).json()
+           for skip in (0,1)]
+    assert len(pages[0])==len(pages[1])==1
+    assert {r['id'] for page in pages for r in page}=={1,2}
+    for headers in ({},tokens['owner'],tokens['field']):
+        assert client.get(path,params=params,headers=headers).status_code in (401,403)
+
+
 def draft(client, tokens, **values):
     body = dict(title_en='FAKE Road maintenance notice', title_fil='FAKE Abiso sa kalsada', content_en='FAKE description of an engineering inspection.', content_fil='FAKE paglalarawan ng pagsusuri sa kalsada.', category='planned_works', publication_format='advisory', channels=['web'], target_barangays=['FAKE Area one'], district_id=1)
     body.update(values)

@@ -9,5 +9,5 @@ export function GovAssistantProvider({ children }) {
 
 export function GovAssistantSlot() {
     const { setHost } = useContext(GovAssistantContext);
-    return <div ref={setHost} className="gov-assistant-slot" />;
+    return <span ref={setHost} hidden />;
 }

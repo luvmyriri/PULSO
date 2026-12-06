@@ -1,12 +1,15 @@
 import ReportScreeningNotice from './report-wizard/ReportScreeningNotice';
-import { isReportPhotoRestricted } from '../utils/reportScreening';
+import { appendAnalysisLocation } from '../utils/analysisLocation';
+import NearbyConcernSuggestions from './report-wizard/NearbyConcernSuggestions';
+import { isReportPhotoRestricted, canAutoAdvancePhoto, screeningMessageKey, selectedCategoriesForAnalysis } from '../utils/reportScreening';
+import { COARSE_GPS_ACCURACY_M } from '../utils/bestLocationFix';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAndroidBack } from '../utils/nativeAndroid';
 import { isNativeAndroid } from '../utils/appContext';
 import useResidentReportDraft, {useReportDraftPrincipal} from '../hooks/useResidentReportDraft';
 import {packResidentPhoto,unpackResidentPhoto,reportDraftPrincipal} from '../utils/residentReportDraft';
-import {pendingReportIntake,hasReportLocation} from '../utils/reportIntake';
+import {pendingReportIntake,hasReportLocation,isReportCameraPhoto} from '../utils/reportIntake';
 import {getStoredToken,getStoredUser} from '../utils/auth';
 import ResidentDraftStatus from './report-wizard/ResidentDraftStatus';
 import LocationAccuracyBadge from './report-wizard/LocationAccuracyBadge';
@@ -102,7 +105,7 @@ export function mapAiCategoryToCanonical(categoryStr) {
         if (part.includes('road') || part.includes('bridge') || part.includes('pothole') || part.includes('asphalt') || part.includes('pavement') || part.includes('kalsada') || part.includes('lubak')) {
             mapped.add('Roads & Bridges');
         }
-        if (part.includes('water') || part.includes('tubig') || part.includes('leak') || part.includes('pipe') || part.includes('pipeline') || part.includes('burst') || part.includes('pressure') || part.includes('maynilad')) {
+        if (part.includes('pipe') || part.includes('leak') || part.includes('pipeline') || part.includes('burst') || part.includes('pressure') || part.includes('maynilad') || ((part.includes('water') || part.includes('tubig')) && !part.includes('drain') && !part.includes('flood'))) {
             mapped.add('Water Pipeline');
         }
         if (part.includes('safety') || part.includes('regulat') || part.includes('hazard') || part.includes('fire') || part.includes('debris') || part.includes('tree') || part.includes('sunog')) {
@@ -210,7 +213,6 @@ function QuickReportWizardModal({
     const [photoProvenance, setPhotoProvenance] = useState(null);
     const photoCapturedAt = photoProvenance?.capturedAt || null;
     const [pendingSubmission,setPendingSubmission]=useState(false);
-    const [isWatermarking, setIsWatermarking] = useState(false);
     const [isFullscreenPhotoOpen, setIsFullscreenPhotoOpen] = useState(false);
     const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
 
@@ -276,7 +278,6 @@ function QuickReportWizardModal({
         }
     }, [selectedCategories, reportLocation, step]);
 
-    const fileInputRef = useRef(null);
     const recognitionRef = useRef(null);
     const contentAreaRef = useRef(null);
     const errorCardRef = useRef(null);
@@ -293,13 +294,15 @@ function QuickReportWizardModal({
             customBarangay,reportLocation,locationAddress,plusCode,structuredAddress]);
     const restoreDraft=useCallback((value,options)=>{
         const restored=unpackResidentPhoto(value?.photo);
-        setPhotoFile(restored.file);setPhotoProvenance(restored.provenance);
+        const retainedCapture = restored.file && isReportCameraPhoto(restored.provenance);
+        setPhotoFile(retainedCapture ? restored.file : null);
+        setPhotoProvenance(retainedCapture ? restored.provenance : null);
         setIsFullscreenPhotoOpen(false);setIsCameraModalOpen(false);
         setSelectedCategories(Array.isArray(value?.selectedCategories)?value.selectedCategories.slice(0,MAX_SELECTED_CATEGORIES):[]);
         setSuggestedCategories(Array.isArray(value?.suggestedCategories)?value.suggestedCategories.slice(0,MAX_SELECTED_CATEGORIES):[]);
         setNotes(typeof value?.notes==='string'?value.notes:'');setOthersDescription(typeof value?.othersDescription==='string'?value.othersDescription:'');
         setLocationDetails(value?.locationDetails || {subdivision:'',houseNumber:'',landmark:''});
-        setCustomBarangay(value?.customBarangay || null);setStep([1,2,3].includes(value?.step)?value.step:1);
+        setCustomBarangay(value?.customBarangay || null);setStep(retainedCapture && [1,2,3].includes(value?.step) ? value.step : 1);
         setAiFeedback(null);setAiAnalysisError(null);
         if(value?.locationContext)onRestoreDraftLocation?.(value.locationContext);
         else if(options?.accountChanged)onRestoreDraftLocation?.({location:null,address:'',plusCode:'',structuredAddress:null});
@@ -492,10 +495,53 @@ function QuickReportWizardModal({
     // AI Photo Analysis (Vision Eye)
     // -------------------------------------------------------------------------
     const screeningRequest = useRef(null);
+    const analysisContextRef = useRef({ reportLocation, photoProvenance, selectedCategories, notes });
+    analysisContextRef.current = { reportLocation, photoProvenance, selectedCategories, notes };
     useEffect(() => () => screeningRequest.current?.abort(), []);
     useEffect(() => {
         if (!isOpen) { screeningRequest.current?.abort(); setIsAnalyzing(false); }
     }, [isOpen]);
+
+    const applyAiAnalysisResult = useCallback((data) => {
+        setAiFeedback(data);
+        const isRejected = isReportPhotoRestricted(data);
+
+        if (isRejected) {
+            const msgKey = screeningMessageKey(data);
+            const facility = data?.screening?.decision?.facility;
+            const localizedReason = msgKey
+                ? t(msgKey, { facility: facility?.name, management: facility?.management })
+                : formatRejectionReason(data?.rejection_reason);
+            setAiAnalysisError(localizedReason);
+            setSelectedCategories([]);
+            setSuggestedCategories([]);
+            setIsExpandedCategories(true);
+            return;
+        }
+
+        const detected = mapAiCategoryToCanonical(data?.category);
+        if (detected.length > 0) {
+            setAiAnalysisError(null);
+            setSelectedCategories(detected);
+            setSuggestedCategories(detected);
+            setIsExpandedCategories(false);
+        } else {
+            setSelectedCategories([]);
+            setSuggestedCategories([]);
+            setIsExpandedCategories(true);
+            const unavailable = data?.analysisStatus === 'failed' || ['disabled', 'unavailable'].includes(data?.analysis_status);
+            setAiAnalysisError(unavailable ? null : "We couldn't detect the issue automatically. Please pick one below.");
+        }
+
+        if (data?.auto_description && !analysisContextRef.current.notes) {
+            setNotes(data.auto_description);
+        }
+
+        if (canAutoAdvancePhoto(data) && detected.length > 0) {
+            setStep(2);
+        }
+    }, [t]);
+
     const runAIAnalysis = useCallback(async (fileOrBlob) => {
         screeningRequest.current?.abort();
         const controller = new AbortController();
@@ -505,9 +551,10 @@ function QuickReportWizardModal({
         setAiAnalysisError(null);
         setAiFeedback(null);
         try {
+            const { reportLocation: latestLoc, photoProvenance: latestProv, selectedCategories: latestCats, notes: latestNotes } = analysisContextRef.current;
             const formData = new FormData();
-            if (notes && notes.trim()) {
-                formData.append('description', notes.trim());
+            if (latestNotes && latestNotes.trim()) {
+                formData.append('description', latestNotes.trim());
             }
 
             let blobToSend = fileOrBlob;
@@ -517,6 +564,8 @@ function QuickReportWizardModal({
             }
 
             formData.append('image', blobToSend, 'analysis.jpg');
+            appendAnalysisLocation(formData, latestLoc, latestProv);
+            formData.append('selected_categories', JSON.stringify(selectedCategoriesForAnalysis(latestCats)));
 
             const authToken = getToken() || currentUser?.token;
             const headers = {};
@@ -535,45 +584,22 @@ function QuickReportWizardModal({
             if (response.ok) {
                 const data = await response.json();
                 if (controller.signal.aborted || screeningRequest.current !== controller) return;
-                setAiFeedback(data);
-
-                const isRejected = isReportPhotoRestricted(data);
-
-                if (isRejected) {
-                    setAiAnalysisError(formatRejectionReason(data.rejection_reason));
-                    setSelectedCategories([]);
-                    setSuggestedCategories([]);
-                    setIsExpandedCategories(true);
-                } else {
-                    const detected = mapAiCategoryToCanonical(data.category);
-                    if (detected.length > 0) {
-                        setSelectedCategories(detected);
-                        setSuggestedCategories(detected);
-                        setIsExpandedCategories(false);
-                    } else {
-                        setSelectedCategories([]);
-                        setSuggestedCategories([]);
-                        setIsExpandedCategories(true);
-                        setAiAnalysisError("We couldn't detect the issue automatically. Please pick one below.");
-                    }
-
-                    if (data.auto_description && !notes) {
-                        setNotes(data.auto_description);
-                    }
-                }
+                applyAiAnalysisResult(data);
             } else {
-                setAiAnalysisError("We couldn't detect the issue automatically. Please pick one below.");
+                setAiFeedback({ analysisStatus: 'failed', analysis_status: 'unavailable', screening: null });
+                setAiAnalysisError(null);
                 setIsExpandedCategories(true);
             }
         } catch (err) {
             if (controller.signal.aborted || screeningRequest.current !== controller) return;
             console.error('PULSO Vision Eye analysis failed:', err);
-            setAiAnalysisError("We couldn't detect the issue automatically. Please pick one below.");
+            setAiFeedback({ analysisStatus: 'failed', analysis_status: 'unavailable', screening: null });
+            setAiAnalysisError(null);
             setIsExpandedCategories(true);
         } finally {
             if (screeningRequest.current === controller) setIsAnalyzing(false);
         }
-    }, [notes, currentUser]);
+    }, [applyAiAnalysisResult, currentUser]);
 
     // -------------------------------------------------------------------------
     // Photo Capture & Upload Handling
@@ -585,125 +611,17 @@ function QuickReportWizardModal({
     const handleCameraPhotoCaptured = (capturedFile, aiData) => {
         screeningRequest.current?.abort();
         setIsCameraModalOpen(false);
-        if (!capturedFile) return;
+        if (!capturedFile?.pulsoCapture?.capturedAt) return;
 
         try{packResidentPhoto(capturedFile,capturedFile.pulsoCapture || {});}catch{setSubmitError(t('residentDraft.photoError'));return;}
         setPhotoFile(capturedFile);
         setPhotoProvenance(capturedFile.pulsoCapture ? {...capturedFile.pulsoCapture,source:'camera',photoDeviceFix:capturedFile.pulsoCapture.deviceFix} : {source:'unknown'});
 
-        if (aiData) {
-            setAiFeedback(aiData);
-            const isRejected = isReportPhotoRestricted(aiData);
-
-            if (isRejected) {
-                setAiAnalysisError(formatRejectionReason(aiData.rejection_reason));
-                setSelectedCategories([]);
-                setSuggestedCategories([]);
-                setIsExpandedCategories(true);
-            } else {
-                setAiAnalysisError(null);
-                const detected = mapAiCategoryToCanonical(aiData.category);
-                if (detected.length > 0) {
-                    setSelectedCategories(detected);
-                    setSuggestedCategories(detected);
-                    setIsExpandedCategories(false);
-                } else {
-                    setSelectedCategories([]);
-                    setSuggestedCategories([]);
-                    setIsExpandedCategories(true);
-                    setAiAnalysisError("We couldn't detect the issue automatically. Please pick one below.");
-                }
-
-                if (aiData.auto_description && !notes) {
-                    setNotes(aiData.auto_description);
-                }
-            }
+        if (aiData != null) {
+            applyAiAnalysisResult(aiData);
         } else {
             // Run AI analysis if not pre-computed by camera modal
             runAIAnalysis(capturedFile);
-        }
-    };
-
-    const handleFileSelected = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        setIsWatermarking(true);
-        try {
-            packResidentPhoto(file,{source:'upload'});
-            setPhotoFile(file);
-            setPhotoProvenance({source:'upload'});
-
-            // Run AI category analysis immediately
-            runAIAnalysis(file);
-        } catch (err) {
-            setSubmitError(t('residentDraft.photoError'));
-        } finally {
-            setIsWatermarking(false);
-            if (e.target) e.target.value = '';
-        }
-    };
-
-    // Simulated camera capture for desktop browser testing if user doesn't upload a file
-    const handleSimulateCameraCapture = () => {
-        setPhotoProvenance({source:'unknown'});
-        const canvas = document.createElement('canvas');
-        canvas.width = 800;
-        canvas.height = 600;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            // Draw realistic field view with road and lamp post
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(0, 0, 800, 600);
-            // Asphalt road
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(0, 320, 800, 280);
-            // Road lines
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 8;
-            ctx.setLineDash([30, 25]);
-            ctx.beginPath();
-            ctx.moveTo(0, 460);
-            ctx.lineTo(800, 460);
-            ctx.stroke();
-            // Pothole damage representation
-            ctx.fillStyle = '#0f172a';
-            ctx.beginPath();
-            ctx.ellipse(420, 480, 110, 45, -0.1, 0, 2 * Math.PI);
-            ctx.fill();
-            ctx.strokeStyle = '#ff6b00';
-            ctx.lineWidth = 3;
-            ctx.setLineDash([]);
-            ctx.stroke();
-            // Street lamp pole
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(660, 120, 14, 400);
-            ctx.fillStyle = '#fbbf24';
-            ctx.beginPath();
-            ctx.arc(667, 120, 22, 0, 2 * Math.PI);
-            ctx.fill();
-
-            // Timestamp banner
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-            ctx.fillRect(20, 20, 480, 70);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 18px monospace';
-            ctx.fillText(`PULSO VERIFIED FIELD PHOTO - ROAD DAMAGE & STREETLIGHT`, 35, 50);
-            ctx.font = '14px monospace';
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillText(`${resolvedBarangay || 'Caloocan'}, Caloocan • ${new Date().toLocaleDateString()}`, 35, 72);
-
-            const simulatedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-            setPhoto(simulatedDataUrl);
-            setPhotoProvenance({source:'unknown'});
-
-            // Convert data URL to Blob for upload and run AI analysis
-            fetch(simulatedDataUrl)
-                .then((res) => res.blob())
-                .then((blob) => {
-                    setPhotoFile(blob);
-                    runAIAnalysis(blob);
-                });
         }
     };
 
@@ -734,7 +652,7 @@ function QuickReportWizardModal({
     const isStep2Valid = selectedCategories.length > 0 && selectedCategories.length <= MAX_SELECTED_CATEGORIES && (!isOthersSelected || (othersDescription.trim().length > 0 && !othersProfanityValidation.hasProfanity));
 
     const isPhotoIneligible = isReportPhotoRestricted(aiFeedback);
-    const canProceedStep1 = Boolean(photo && !isWatermarking && !isAnalyzing && !isPhotoIneligible);
+    const canProceedStep1 = Boolean(photo && isReportCameraPhoto(photoProvenance) && !isAnalyzing && !isPhotoIneligible);
 
     const handleContinueToStep2 = () => {
         if (!canProceedStep1) return;
@@ -752,9 +670,6 @@ function QuickReportWizardModal({
         setIsFullscreenPhotoOpen(false);
         setSelectedCategories([]);
         setSuggestedCategories([]);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
     };
 
     // -------------------------------------------------------------------------
@@ -801,6 +716,11 @@ function QuickReportWizardModal({
     // -------------------------------------------------------------------------
     const handleFinalSubmit = async () => {
         if(draft.locked||pendingSubmission||isSubmitting)return;
+        if (!photoFile || !isReportCameraPhoto(photoProvenance)) {
+            setStep(1);
+            setSubmitError(t('residentDraft.livePhotoRequired'));
+            return;
+        }
         if (!selectedCategories.length) return;
         if (duplicateReport || !hasReportLocation(reportLocation)) return;
         onStopLocationTracking?.();
@@ -1063,6 +983,21 @@ function QuickReportWizardModal({
                                                 ) : <LocationAccuracyBadge location={reportLocation} />}
                                             </LocationCoordinates>
                                         )}
+                                        {reportLocation?.source === 'device-gps' &&
+                                         Number.isFinite(reportLocation?.accuracy) &&
+                                         reportLocation.accuracy > COARSE_GPS_ACCURACY_M &&
+                                         onOpenLocationPicker && (
+                                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+                                                <span>{t('locationPrivacy.coarseAccuracyHintCompact', { accuracy: Math.round(reportLocation.accuracy) })}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={onOpenLocationPicker}
+                                                    className="min-h-11 px-2.5 font-bold text-orange-700 dark:text-orange-300 underline underline-offset-4 cursor-pointer focus-visible:outline-3 focus-visible:outline-blue-600"
+                                                >
+                                                    {t('locationPrivacy.pinExactSpot')}
+                                                </button>
+                                            </div>
+                                        )}
                                         {!reportLocation && requestDeviceLocation && (
                                             <div className="flex flex-wrap items-center gap-2 mt-3" aria-label="Location controls">
                                                 <button
@@ -1094,15 +1029,6 @@ function QuickReportWizardModal({
                             </div>
 
                             {/* Photo Box */}
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                className="hidden"
-                                onChange={handleFileSelected}
-                            />
-
                             {!photo ? (
                                 <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 bg-slate-50/50 dark:bg-slate-950/40 text-center flex flex-col items-center justify-center gap-3">
                                     <div className="w-14 h-14 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
@@ -1114,7 +1040,7 @@ function QuickReportWizardModal({
                                             Take a photo of the problem
                                         </h3>
                                         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
-                                            {t('reportWizard.step2Location.photoLocationNote', 'Capture a clear photo. Location is added only when you select it.')}
+                                            {t('residentDraft.livePhotoRequired')}
                                         </p>
                                     </div>
 
@@ -1123,28 +1049,13 @@ function QuickReportWizardModal({
                                         <button
                                             type="button"
                                             onClick={handleTriggerCamera}
-                                            disabled={isWatermarking}
                                             className="w-full h-12 min-h-[48px] bg-[#ff6b00] hover:bg-[#e05e00] text-white hover:text-white font-bold px-6 rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] group"
                                         >
-                                            {isWatermarking ? (
-                                                <Loader2 size={18} className="animate-spin text-white" />
-                                            ) : (
-                                                <Camera size={18} strokeWidth={2.5} className="text-white group-hover:text-white" />
-                                            )}
+                                            <Camera size={18} strokeWidth={2.5} className="text-white group-hover:text-white" />
                                             <span className="text-white group-hover:text-white">Open Camera</span>
                                         </button>
                                     </div>
 
-                                    {/* Desktop fallback to simulate quick photo capture for dev preview testing only */}
-                                    {typeof window !== 'undefined' && (import.meta.env?.DEV || window.location.pathname.startsWith('/dev')) && (
-                                        <button
-                                            type="button"
-                                            onClick={handleSimulateCameraCapture}
-                                            className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline cursor-pointer"
-                                        >
-                                            Use sample field photo (testing)
-                                        </button>
-                                    )}
                                 </div>
                             ) : (
                                 <div className="space-y-3">
@@ -1215,7 +1126,8 @@ function QuickReportWizardModal({
                                         </button>
                                     </div>
 
-                                    {!isAnalyzing && <ReportScreeningNotice analysis={aiFeedback} />}
+                                    {!isAnalyzing && !isPhotoIneligible && <ReportScreeningNotice analysis={aiFeedback} />}
+                                    {!isAnalyzing && <NearbyConcernSuggestions location={reportLocation} categories={selectedCategories} />}
                                     {/* Detected Issues Banner / Scanning State */}
                                     {isAnalyzing ? (
                                         <div className="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center gap-3 animate-pulse">
@@ -1232,17 +1144,22 @@ function QuickReportWizardModal({
                                             </div>
                                         </div>
                                     ) : isPhotoIneligible ? (
-                                        <div className="bg-red-500/10 dark:bg-red-500/15 border-2 border-red-500/30 rounded-2xl p-4 space-y-3">
+                                        <div role="alert" className="bg-red-500/10 dark:bg-red-500/15 border-2 border-red-500/30 rounded-2xl p-4 space-y-3">
                                             <div className="flex items-start gap-3">
                                                 <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                                                     <AlertTriangle size={20} className="text-white" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                                                        Not Public Infrastructure
+                                                        Photo needs a retake
                                                     </div>
                                                     <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 leading-snug">
-                                                        {formatRejectionReason(aiFeedback?.rejection_reason)}
+                                                        {aiAnalysisError || (screeningMessageKey(aiFeedback)
+                                                            ? t(screeningMessageKey(aiFeedback), {
+                                                                facility: aiFeedback?.screening?.decision?.facility?.name,
+                                                                management: aiFeedback?.screening?.decision?.facility?.management,
+                                                            })
+                                                            : formatRejectionReason(aiFeedback?.rejection_reason))}
                                                     </div>
                                                 </div>
                                             </div>
@@ -1252,7 +1169,7 @@ function QuickReportWizardModal({
                                                 className="w-full h-11 min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm active:scale-[0.99]"
                                             >
                                                 <Camera size={16} />
-                                                <span>Retake with a valid infrastructure photo</span>
+                                                <span>Retake photo</span>
                                             </button>
                                         </div>
                                     ) : selectedCategories.length > 0 ? (
@@ -1353,8 +1270,8 @@ function QuickReportWizardModal({
                                                 {selectedCategories.length === 0
                                                     ? 'Select issue category'
                                                     : selectedCategories.length === 1
-                                                    ? 'Confirm the 1 issue'
-                                                    : `Confirm the ${selectedCategories.length} issues`}
+                                                    ? 'Selected issue'
+                                                    : 'Selected issues'}
                                             </h3>
                                             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
                                                 {selectedCategories.length} / {MAX_SELECTED_CATEGORIES} max
@@ -1368,17 +1285,6 @@ function QuickReportWizardModal({
                                                 : `We found ${selectedCategories.length} problems in your photo. Remove or add types if needed (up to 3).`}
                                         </p>
                                     </div>
-
-                                    {/* If inappropriate image notice */}
-                                    {aiFeedback?.is_inappropriate && aiFeedback?.rejection_reason && (
-                                        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-                                            <AlertTriangle size={18} className="text-amber-500 shrink-0 mt-0.5" />
-                                            <div>
-                                                <div className="font-bold">Image Notice</div>
-                                                <div className="mt-0.5 leading-snug">{formatRejectionReason(aiFeedback.rejection_reason)}</div>
-                                            </div>
-                                        </div>
-                                    )}
 
                                     {/* Suggested Issue Cards with Removable X */}
                                     {selectedCategories.length > 0 && (
@@ -1898,7 +1804,7 @@ function QuickReportWizardModal({
                                         : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                                 }`}
                             >
-                                {isWatermarking || isAnalyzing ? (
+                                {isAnalyzing ? (
                                     <div className="flex items-center gap-2">
                                         <Loader2 size={18} className="animate-spin text-slate-400 dark:text-slate-500" />
                                         <span>Checking photo...</span>
@@ -1940,10 +1846,8 @@ function QuickReportWizardModal({
                                         <Loader2 size={18} className="animate-spin text-slate-500 dark:text-slate-400" />
                                         <span>Scanning photo...</span>
                                     </div>
-                                ) : selectedCategories.length === 1 ? (
-                                    'Confirm 1 issue'
-                                ) : selectedCategories.length > 1 ? (
-                                    `Confirm ${selectedCategories.length} issues`
+                                ) : selectedCategories.length > 0 ? (
+                                    'Continue'
                                 ) : (
                                     'Select an issue'
                                 )}
@@ -2213,6 +2117,7 @@ function QuickReportWizardModal({
                     title="Civic Evidence Camera"
                     subtitle="Capture real-time field photo with GPS & timestamp watermark"
                     metadata={{
+                        categories: selectedCategories,
                         location: reportLocation,
                         reportLocation,
                         structuredAddress: structuredAddress

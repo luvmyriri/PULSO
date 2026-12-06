@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { GovWorkspace, GovButton, GovTable, GovDetail, GovState, GovConfirm } from '../components/government/GovWorkspace';
 import { AdministrationTabs } from './StaffAdministrationPage';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
@@ -90,7 +90,7 @@ export default function RoleAdministrationPage() {
         finally { setBusy(false); }
     }
 
-    return <GovWorkspace title="Roles and permissions" description="Review staff capabilities and configure explicit access for stored roles." actions={<div className="gov-page-actions__group"><GovButton onClick={() => { roles.reload(); templates.reload(); access.reload(); }} disabled={roles.loading}><RefreshCw size={15}/> Refresh</GovButton>{canManage && <GovButton primary onClick={() => begin()}><Plus size={15}/> Create role</GovButton>}</div>}>
+    return <GovWorkspace title="Roles and permissions" description="Review staff capabilities and configure explicit access for stored roles." onRefresh={() => { roles.reload(); templates.reload(); access.reload(); }} refreshing={roles.loading} actions={canManage ? <div className="gov-page-actions__group"><GovButton primary onClick={() => begin()}><Plus size={15}/> Create role</GovButton></div> : null}>
         <AdministrationTabs value="roles" access={access.data}/>
         <p className="gov-note">A missing module key uses the application’s existing role default. An empty grant explicitly denies that module. Report decisions and report queue visibility are separate permissions. Access also depends on jurisdiction, assignment and record state.</p>
         <GovState loading={roles.loading && !roles.data} error={roles.error || access.error || templates.error} onRetry={() => { roles.reload(); access.reload(); templates.reload(); }}/>

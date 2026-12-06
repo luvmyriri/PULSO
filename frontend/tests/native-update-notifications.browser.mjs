@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE_PATH).href);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const base = 'http://127.0.0.1:5173';
+const base = process.env.PULSO_NATIVE_REVIEW_URL || 'http://127.0.0.1:5173';
+assert.ok(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base));
 try {
   for (const cold of [false, true]) for (const language of ['en', 'tl']) {
     const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });

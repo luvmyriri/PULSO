@@ -321,7 +321,8 @@ export function TrackReportContent({ inSheet = false }) {
                     </p>
                   </div>
                   <Link
-                    to={`/login?claim_ticket=${reportData.ticket_id || ticketId}&claim_token=${trackingToken}`}
+                    to="/login"
+                    state={{ claim: { ticket: reportData.ticket_id || ticketId, code: trackingToken } }}
                     className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     <UserPlus size={14} />

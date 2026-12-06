@@ -3,7 +3,7 @@
  * Generic division-level page template for all City Engineering Office sub-divisions.
  * Used for routes like /gov/work-orders, /gov/projects, /gov/obo, /gov/procurement, etc.
  */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -17,11 +17,13 @@ import {
     Banknote, CalendarRange, Landmark, Coins
 } from 'lucide-react';
 import GovSidebar from '../components/GovSidebar';
+import { useGovPersistentShell } from '../components/government/GovPersistentShell';
 import GovernmentWorkspaceTabs from '../components/GovernmentWorkspaceTabs';
 import OrangeSelect from '../components/OrangeSelect';
 import ThemeToggle from '../components/ThemeToggle';
 import GovUserDropdown from '../components/GovUserDropdown';
 import GovNotificationDropdown from '../components/GovNotificationDropdown';
+import ReviewerAvailability from '../components/government/ReviewerAvailability';
 import GovBreadcrumb from '../components/GovBreadcrumb';
 import SearchInput from '../components/SearchInput';
 import TablePagination from '../components/TablePagination';
@@ -626,6 +628,11 @@ const AuditRow = ({ entry, index }) => {
 // Main Page Component
 // ─────────────────────────────────────────────────────────────────────────────
 const GovDivisionPage = ({ workspace, activePathOverride }) => {
+    const shell = useGovPersistentShell();
+    const inShell = Boolean(shell);
+    useLayoutEffect(() => {
+        shell?.resetSlots?.();
+    }, [shell]);
     const location = useLocation();
     const navigate = useNavigate();
     const [token] = useState(() => getAuthToken() || localStorage.getItem('pulso_token'));
@@ -1112,7 +1119,7 @@ const GovDivisionPage = ({ workspace, activePathOverride }) => {
 
     return (
         <div className="min-h-screen bg-neutral-bg dark:bg-[#070a12] text-neutral-text dark:text-slate-100 font-sans flex text-sm transition-colors duration-150">
-            <GovSidebar currentUser={currentUser} />
+            {!inShell && <GovSidebar currentUser={currentUser} />}
 
             <div className="flex-1 flex flex-col h-screen overflow-hidden">
                 {/* Header */}
@@ -1149,7 +1156,7 @@ const GovDivisionPage = ({ workspace, activePathOverride }) => {
                             </button>
                         )}
                         <GovNotificationDropdown />
-                        <GovUserDropdown currentUser={currentUser} />
+                        {inShell ? <ReviewerAvailability userId={currentUser?.id} /> : <GovUserDropdown currentUser={currentUser} />}
                     </div>
                 </header>
 

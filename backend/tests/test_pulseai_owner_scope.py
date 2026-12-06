@@ -68,3 +68,15 @@ def test_chat_histories_are_isolated_across_account_types(chat_client):
     assert client.delete("/api/pulseai/conversations").json()["deleted_count"] == 1
     act_as(resident)
     assert client.get("/api/pulseai/conversations").json()["count"] == 1
+
+
+def test_staff_can_create_history_without_a_same_id_resident(chat_client):
+    client, resident, official, act_as = chat_client
+    official.id = 902
+    act_as(official)
+    response = client.post('/api/pulseai/conversations', json={'title': 'SAMPLE staff-only identity'})
+    assert response.status_code == 201, response.text
+    chat_id = response.json()['id']
+    act_as(resident)
+    assert client.get('/api/pulseai/conversations').json()['count'] == 0
+    assert client.get(f'/api/pulseai/conversations/{chat_id}/messages').status_code == 403

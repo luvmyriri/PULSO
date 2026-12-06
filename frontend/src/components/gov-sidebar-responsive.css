@@ -1,41 +1,57 @@
 .gov-sidebar { box-shadow: none !important; }
-.gov-sidebar-nav { display:flex; flex-direction:column; gap:24px; padding:20px 12px; }
+.gov-sidebar-nav { display:flex; flex-direction:column; gap:20px; padding:17px 12px; overscroll-behavior:contain; scrollbar-width:none; }
+.gov-sidebar-nav::-webkit-scrollbar { display:none; }
 .gov-sidebar-group { display:flex; flex-direction:column; gap:8px; }
 .gov-sidebar-group__label { padding:0 12px; color:var(--gov-text-secondary); font-size:10px; line-height:1.4; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
-.gov-sidebar-group__items { display:flex; flex-direction:column; gap:4px; }
+.gov-sidebar-group__items { display:flex; flex-direction:column; gap:3px; }
+.gov-sidebar-nav-placeholder { display:flex; align-items:center; gap:12px; min-height:40px; padding-inline:12px; }
+.gov-sidebar-nav-placeholder > :first-child { flex:none; width:18px; height:18px; }
+.gov-sidebar-nav-placeholder > :last-child:not(:first-child) { width:54%; height:10px; }
+.gov-sidebar-nav-placeholder:nth-child(even) > :last-child:not(:first-child) { width:41%; }
+.gov-sidebar[data-collapsed="true"] .gov-sidebar-nav-placeholder { justify-content:center; }
+.gov-sidebar-nav[aria-busy="true"] { gap:6px; }
 .gov-sidebar[data-collapsed="true"] .gov-sidebar-nav { gap:12px; padding-top:12px; }
-.gov-sidebar nav a {
-    border-radius: 8px;
-    min-height: 36px;
-    box-shadow: none;
+.gov-sidebar-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    color: var(--gov-text);
     font-family: "Source Sans 3", Inter, system-ui, sans-serif;
     font-size: 13px;
     font-weight: 600;
-    transition: background-color 150ms ease, color 150ms ease;
+    text-decoration: none;
 }
-.gov-sidebar nav a:hover:not(.gov-sidebar-selected) {
-    background: rgba(241, 245, 249, 0.85);
-    color: #0f172a;
+.gov-sidebar-link > svg { flex: none; color: var(--gov-text-secondary); }
+.gov-sidebar-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gov-sidebar[data-collapsed="true"] .gov-sidebar-link { justify-content: center; padding-inline: 0; }
+.gov-sidebar-link[aria-current="page"] {
+    background: var(--gov-brand-green-soft);
+    color: var(--gov-brand-green-edge);
+    font-weight: 700;
 }
-.dark .gov-sidebar nav a:hover:not(.gov-sidebar-selected) {
-    background: rgba(30, 41, 59, 0.7);
-    color: #f8fafc;
+.gov-sidebar-link[aria-current="page"] > svg { color: inherit; }
+.gov-sidebar-link__highlight {
+    position: absolute;
+    inset-block: 10px;
+    inset-inline-start: 4px;
+    width: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    pointer-events: none;
 }
-.gov-sidebar nav a.gov-sidebar-selected {
-    background: var(--gov-selection) !important;
-    color: var(--gov-action) !important;
-    box-shadow:inset 0 1px 3px rgb(20 44 61 / .07), inset 0 -1px 0 rgb(255 255 255 / .65);
+@media (hover: hover) {
+    .gov-sidebar-link:not([aria-current="page"]):hover { background: color-mix(in srgb, var(--gov-text) 6%, var(--gov-chrome)); }
 }
-.gov-sidebar nav a.gov-sidebar-selected svg {
-    color: var(--gov-action) !important;
+.gov-sidebar-link:not([aria-current="page"]):active {
+    background: color-mix(in srgb, var(--gov-text) 10%, var(--gov-chrome));
 }
-.dark .gov-sidebar nav a.gov-sidebar-selected {
-    background: var(--gov-selection) !important;
-    color: var(--gov-action) !important;
-    box-shadow:inset 0 1px 3px rgb(0 0 0 / .2), inset 0 -1px 0 rgb(255 255 255 / .035);
-}
-.dark .gov-sidebar nav a.gov-sidebar-selected svg {
-    color: var(--gov-action) !important;
+@media (forced-colors: active) {
+    .gov-sidebar-link[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
+    .gov-sidebar-link__highlight { background: Highlight; forced-color-adjust: none; }
 }
 .gov-sidebar :is(a, button):focus-visible {
     outline: 3px solid var(--gov-focus);
@@ -141,6 +157,7 @@
     background: var(--gov-surface, #ffffff);
     color: var(--gov-text, #0f172a);
 }
+.gov-sidebar-desktop { position: relative; z-index: 40; }
 @media (max-width: 1023px) {
     .gov-sidebar-desktop { display: none; }
     .gov-sidebar-mobile-trigger { display: flex; }

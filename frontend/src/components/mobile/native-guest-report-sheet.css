@@ -1,3 +1,8 @@
+@media (prefers-reduced-motion: no-preference) {
+  .native-guest-report[open] { animation: native-guest-report-enter 220ms ease-out; }
+  @keyframes native-guest-report-enter { from { translate: 0 100%; } }
+}
+
 .native-guest-report__title { display: flex; align-items: center; gap: .75rem; }
 .native-guest-report__title svg {
   box-sizing: content-box; flex: none; padding: .625rem; border-radius: 50%;

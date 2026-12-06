@@ -27,6 +27,20 @@ export function cameraFrameProvenance(fixes, capturedAt = Date.now(), maxAgeMs =
     return { source: 'camera', capturedAt: new Date(at).toISOString(), deviceFix: candidates[0] ? { ...candidates[0] } : null };
 }
 
+export function captureWatermark(capture) {
+    const time = Date.parse(capture?.capturedAt);
+    if (!Number.isFinite(time)) return null;
+    const { deviceFix } = cameraFrameProvenance([capture.deviceFix], time);
+    const timestamp = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true,
+    }).format(time);
+    return {
+        timestamp: `${timestamp} PHT`,
+        coordinates: deviceFix ? `Lat ${deviceFix.latitude.toFixed(6)} · Lng ${deviceFix.longitude.toFixed(6)}` : null,
+    };
+}
+
 export function createCaptureLocationSampler({
     geolocation = globalThis.navigator?.geolocation,
     seedFix = null,

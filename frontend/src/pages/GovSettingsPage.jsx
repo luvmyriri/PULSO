@@ -1,6 +1,5 @@
 import { useRef,useState } from 'react';
 import { Link,useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
 import { GovWorkspace,GovButton,GovState,GovTable,GovDetail,GovTabs,GovConfirm,formatDate } from '../components/government/GovWorkspace';
 import { AdministrationTabs } from './StaffAdministrationPage';
 import { governmentRequest,useGovernmentData } from '../utils/governmentApi';
@@ -20,7 +19,7 @@ export default function GovSettingsPage(){
     const item=rows.find(row=>row.key===selected);
     function change(key){setParams(current=>{const next=new URLSearchParams(current);key?next.set('setting',key):next.delete('setting');next.delete('history_page');return next;});}
     function close(){change('');requestAnimationFrame(()=>trigger.current?.focus());}
-    return <GovWorkspace title={view==='automated-ai'?'Automation and AI':'System settings'} description={view==='automated-ai'?'Report suggestions and engineering review support.':'Operational controls and recorded configuration changes.'} actions={<GovButton onClick={settings.reload} disabled={settings.loading}><RefreshCw size={15}/> Refresh</GovButton>}>
+    return <GovWorkspace title={view==='automated-ai'?'Automation and AI':'System settings'} description={view==='automated-ai'?'Report suggestions and engineering review support.':'Operational controls and recorded configuration changes.'} onRefresh={settings.reload} refreshing={settings.loading}>
         <AdministrationTabs value={view} access={access.data}/>
         {notice&&<p role="status" className="gov-note">{notice}</p>}
         <GovState loading={settings.loading&&!settings.data} error={settings.error||access.error} onRetry={()=>{settings.reload();access.reload();}}/>

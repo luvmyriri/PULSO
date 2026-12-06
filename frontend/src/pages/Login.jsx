@@ -3,7 +3,7 @@ import NativeAppHeader from '../components/mobile/NativeAppHeader';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     User, Shield, Eye, EyeOff, ChevronRight,
@@ -17,16 +17,13 @@ import { useTheme } from '../contexts/ThemeContext';
 import LegalModal from '../components/LegalModal';
 import PendingVerificationModal from '../components/PendingVerificationModal';
 import { setAuthSession } from '../utils/authSession';
+import { guestClaimFromLocation, residentSignInDestination } from '../utils/guestReportClaim';
 import { API_BASE_URL } from '../utils/apiBase';
 import { getRecaptchaConfig } from '../utils/recaptchaConfig';
+import NativeCaptcha from '../components/mobile/NativeCaptcha';
 import { isInstalledApp } from '../utils/appContext';
 import PulsoBottomScrim from '../components/mobile/PulsoBottomScrim';
 import '../index.css';
-
-function residentReturnPath() {
-    const target = new URLSearchParams(window.location.search).get('returnTo') || '';
-    return target === '/report' || /^\/updates\/\d+(?:\?lang=(?:en|fil))?$/.test(target) ? target : '/dashboard';
-}
 
 /**
  * GoogleSignInButton
@@ -236,10 +233,17 @@ function SixDigitOtpInput({
 export default function Login() {
     const captchaConfig = getRecaptchaConfig();
     const navigate = useNavigate();
+    const location = useLocation();
+    const claim = guestClaimFromLocation(location);
+    const navigateAfterResidentSignIn = useCallback(() => {
+        const returnTo = new URLSearchParams(location.search).get('returnTo') || '';
+        const { to, state } = residentSignInDestination(guestClaimFromLocation(location), returnTo);
+        navigate(to, { replace: true, state });
+    }, [location, navigate]);
     const { t } = useTranslation();
     const nativeAndroid = isNativeAndroid();
     const [legalModal, setLegalModal]     = useState({ isOpen: false, tab: 'privacy' });
-    const [email, setEmail]               = useState('');
+    const [email, setEmail]               = useState(location.state?.email || '');
     const [password, setPassword]         = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError]               = useState('');
@@ -390,12 +394,12 @@ export default function Login() {
                 }
 
                 setAuthSession(data.access_token, data.user);
-                navigate(residentReturnPath(), { replace: true });
+                navigateAfterResidentSignIn();
             } else if (data.status === 'new_unverified') {
-                // First-time resident via Google: route directly into ID verification flow!
+                // Some older servers send this state before account confirmation.
                 navigate('/register', {
                     state: {
-                        googleAuth: true,
+                        claim: guestClaimFromLocation(location),
                         email: data.user.email,
                         fullName: data.user.full_name
                     }
@@ -414,7 +418,7 @@ export default function Login() {
         } finally {
             setGoogleLoading(false);
         }
-    }, [navigate]);
+    }, [location, navigate, navigateAfterResidentSignIn]);
 
     const handleCompletePendingVerification = () => {
         if (!pendingVerificationInfo) return;
@@ -422,7 +426,7 @@ export default function Login() {
         setPendingVerificationInfo(null);
         navigate('/register', {
             state: {
-                googleAuth: true,
+                claim,
                 email: info.email,
                 fullName: info.fullName
             }
@@ -509,7 +513,7 @@ export default function Login() {
             } else if (role === 'dispatcher') {
                 navigate('/dispatcher', { replace: true });
             } else {
-                navigate(residentReturnPath(), { replace: true });
+                navigateAfterResidentSignIn();
             }
         } catch (err) {
             setError(err.message);
@@ -710,7 +714,7 @@ export default function Login() {
                 } else if (role === 'dispatcher') {
                     navigate('/dispatcher', { replace: true });
                 } else {
-                    navigate(residentReturnPath(), { replace: true });
+                    navigateAfterResidentSignIn();
                 }
             } else {
                 const err = await res.json();
@@ -727,7 +731,7 @@ export default function Login() {
                 } else if (role === 'dispatcher') {
                     navigate('/dispatcher', { replace: true });
                 } else {
-                    navigate(residentReturnPath(), { replace: true });
+                    navigateAfterResidentSignIn();
                 }
             } else {
                 setError('Invalid security code. Please check your Gmail.');
@@ -1035,7 +1039,11 @@ export default function Login() {
                                                                 className="flex flex-col items-center justify-center gap-2 w-full py-1 overflow-hidden"
                                                             >
                                                                 <div className="p-1 rounded-2xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/80 shadow-xs inline-flex justify-center items-center scale-90 sm:scale-95 origin-center transition-colors">
-                                                                    {captchaConfig.siteKey ? <ReCAPTCHA
+                                                                    {nativeAndroid ? <NativeCaptcha ref={recaptchaRef} onChange={setCaptchaValue}
+                                                                        theme={isDark ? 'dark' : 'light'} onErrored={() => {
+                                                                            setCaptchaValue(null);
+                                                                            setError(t('nativeCaptcha.unavailable'));
+                                                                        }} /> : captchaConfig.siteKey ? <ReCAPTCHA
                                                                         key={isDark ? 'recaptcha-dark' : 'recaptcha-light'}
                                                                         ref={recaptchaRef}
                                                                         sitekey={captchaConfig.siteKey}
@@ -1103,7 +1111,7 @@ export default function Login() {
                                                 <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 text-center">
                                                     <p className="text-xs text-slate-500 dark:text-slate-400">
                                                         {nativeAndroid ? t('login.noAccount') : 'Need to file an urgent hazard report right away?'}{' '}
-                                                        <Link to="/register" className="text-[#ff6b00] font-bold hover:underline cursor-pointer">
+                                                        <Link to="/register" state={{ claim, email }} className="text-[#ff6b00] font-bold hover:underline cursor-pointer">
                                                             {nativeAndroid ? t('nativeAndroid.home.createAccount') : 'Register as resident'}
                                                         </Link>
                                                     </p>

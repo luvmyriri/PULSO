@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw, Upload } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovTabs, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate } from '../components/government/GovWorkspace';
 import WorkNavigation from '../components/government/WorkNavigation';
 import PrivateDocumentPreview from '../components/government/PrivateDocumentPreview';
@@ -31,7 +31,7 @@ export default function GovProjectsPage(){
     function closeCreation(){setCreating(false);const from=params.get('from');if(sourceReport&&from&&/^\/gov\/(?:reports|map)(?:[/?#]|$)/.test(from)&&!from.includes('\\')){navigate(from);return;}setParams(current=>{const next=new URLSearchParams(current);next.delete('sourceReport');next.delete('from');return next;});}
     function savedProject(saved){setCreating(false);records.reload();setParams(current=>{const next=new URLSearchParams(current);next.set('project',String(saved.id));next.delete('sourceReport');next.delete('from');return next;});setNotice(`${saved.reference} created.`);}
     function close(){change('project','');change('selected','');requestAnimationFrame(()=>trigger.current?.focus());}
-    return <GovWorkspace title="Projects" description="Engineering coordination, external follow-ups and completion evidence." actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search project or reference"/><div className="gov-page-actions__group"><GovButton disabled={records.loading} onClick={records.reload}><RefreshCw size={15}/> Refresh</GovButton>{records.data?.can_create&&!sourceReport&&<GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Create project</GovButton>}</div></>}>
+    return <GovWorkspace title="Projects" description="Engineering coordination, external follow-ups and completion evidence." onRefresh={records.reload} refreshing={records.loading} actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search project or reference"/>{records.data?.can_create&&!sourceReport&&<div className="gov-page-actions__group"><GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Create project</GovButton></div>}</>}>
         <WorkNavigation value="projects"/>
         <GovTabs label="Project queues" value={view} onChange={value=>change('view',value)} items={QUEUES.map(([value,label])=>({value,label}))}/>
         {notice&&<p role="status" className="gov-note">{notice}</p>}

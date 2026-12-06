@@ -21,7 +21,7 @@ try {
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.origin === base) {
+      if (url.origin === base && !url.pathname.startsWith('/api/')) {
         if (request.resourceType() === 'document') return route.fulfill({ status: 200, contentType: 'text/html', body: index });
         return route.continue();
       }

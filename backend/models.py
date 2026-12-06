@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey, Text, JSON, UniqueConstraint, CheckConstraint
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey, Text, JSON, UniqueConstraint, CheckConstraint, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from typing import Optional, List, Union
@@ -489,6 +489,10 @@ class ChatConversation(Base):
     Maintains persistent conversation history per resident or official account.
     """
     __tablename__ = "chat_conversations"
+    __table_args__ = (
+        CheckConstraint("owner_type IN ('resident', 'official')", name='ck_chat_conversations_owner_type'),
+        Index('ix_chat_conversations_owner', 'owner_type', 'user_id'),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, nullable=False, index=True)

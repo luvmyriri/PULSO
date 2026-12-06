@@ -13,13 +13,13 @@ export default function ThemeToggle({
     const isDarkActive = isDark ?? (theme === 'dark');
 
     // Cycle 3 states when singleIcon is used: light -> dark -> system -> light
-    const handleCycleTheme = () => {
+    const handleCycleTheme = (event) => {
         if (themeMode === 'light') {
-            changeTheme('dark');
+            changeTheme('dark', event.currentTarget);
         } else if (themeMode === 'dark') {
-            changeTheme('system');
+            changeTheme('system', event.currentTarget);
         } else {
-            changeTheme('light');
+            changeTheme('light', event.currentTarget);
         }
     };
 
@@ -42,7 +42,7 @@ export default function ThemeToggle({
     };
 
     return (
-        <div className={`relative inline-flex items-center ${className}`}>
+        <div className={`pulso-theme-toggle relative inline-flex items-center ${className}`}>
             {/* ── Direct Cycle Single Icon Button (Compact / Mobile / singleIcon=true) ───── */}
             <div className={singleHiddenClass}>
                 <button
@@ -50,7 +50,7 @@ export default function ThemeToggle({
                     onClick={handleCycleTheme}
                     aria-label={`Theme: ${themeMode}. Click to switch mode`}
                     title={getSingleIconTitle()}
-                    className="flex items-center justify-center w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-[#ff6b00] shadow-2xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] active:scale-95"
+                    className="pulso-theme-cycle flex items-center justify-center w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-[#ff6b00] shadow-2xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] active:scale-95"
                 >
                     {themeMode === 'system' ? (
                         <Monitor size={size} className="text-[#ff6b00]" />
@@ -67,12 +67,13 @@ export default function ThemeToggle({
                 <div
                     role="group"
                     aria-label="Theme mode"
-                    className={`${pillHiddenClass} items-center bg-slate-100 dark:bg-slate-800/90 rounded-xl p-0.5 sm:p-1 border border-slate-200 dark:border-slate-700 shadow-xs gap-0.5`}
+                    data-theme-mode={themeMode}
+                    className={`pulso-theme-options ${pillHiddenClass} items-center bg-slate-100 dark:bg-slate-800/90 rounded-xl p-0.5 sm:p-1 border border-slate-200 dark:border-slate-700 shadow-xs gap-0.5`}
                 >
                     {/* Light Mode */}
                     <button
                         type="button"
-                        onClick={() => changeTheme('light')}
+                        onClick={event => changeTheme('light', event.currentTarget)}
                         aria-label="Light mode"
                         aria-pressed={themeMode === 'light'}
                         title="Light mode"
@@ -88,7 +89,7 @@ export default function ThemeToggle({
                     {/* Dark Mode */}
                     <button
                         type="button"
-                        onClick={() => changeTheme('dark')}
+                        onClick={event => changeTheme('dark', event.currentTarget)}
                         aria-label="Dark mode"
                         aria-pressed={themeMode === 'dark'}
                         title="Dark mode"
@@ -104,7 +105,7 @@ export default function ThemeToggle({
                     {/* System Mode */}
                     <button
                         type="button"
-                        onClick={() => changeTheme('system')}
+                        onClick={event => changeTheme('system', event.currentTarget)}
                         aria-label="System mode"
                         aria-pressed={themeMode === 'system'}
                         title="System mode (follows device theme)"

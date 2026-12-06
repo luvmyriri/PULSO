@@ -2,8 +2,10 @@ from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, sta
 from datetime import datetime, timedelta, timezone
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
+from response_cache import invalidate_gov_read_cache
 from pydantic import BaseModel
 import hashlib
 import hmac
@@ -147,7 +149,7 @@ class PublicUploadFiles(StaticFiles):
 
     async def get_response(self, path: str, scope):
         folder = path.replace("\\", "/").lstrip("/").split("/", 1)[0].lower()
-        if folder == "docs":
+        if folder in {"docs", "report-originals"}:
             raise HTTPException(status_code=404, detail="File not found")
         if folder == "thumbnails":
             raise report_media.missing_photo()
@@ -251,6 +253,91 @@ if env_allowed:
 
 if os.getenv("PULSO_ENV", "").lower() == "development":
     ALLOWED_ORIGINS.extend(("https://localhost", "http://localhost", "capacitor://localhost"))
+
+_READ_ONLY_POST_PATHS = frozenset({
+    "/api/reports/track",
+    "/api/reports/track/photo",
+    "/api/reports/analyze",
+})
+_MAX_ETAG_BYTES = 2 * 1024 * 1024
+
+
+@app.middleware("http")
+async def api_cache_and_etag_middleware(request: Request, call_next):
+    path = request.url.path
+    if not path.startswith("/api/"):
+        return await call_next(request)
+
+    response = await call_next(request)
+    method = request.method.upper()
+
+    if method in {"POST", "PUT", "PATCH", "DELETE"} and path not in _READ_ONLY_POST_PATHS:
+        if response.status_code < 400:
+            invalidate_gov_read_cache()
+        return response
+
+    if method != "GET" or response.status_code != 200:
+        return response
+
+    content_type = (response.headers.get("content-type") or "").lower()
+    if not content_type.startswith("application/json"):
+        return response
+
+    cache_control = (response.headers.get("cache-control") or "").lower()
+    if "no-store" in cache_control:
+        return response
+
+    body_chunks = []
+    total_size = 0
+    if hasattr(response, "body_iterator") and response.body_iterator is not None:
+        async for chunk in response.body_iterator:
+            if isinstance(chunk, str):
+                chunk = chunk.encode("utf-8")
+            body_chunks.append(chunk)
+            total_size += len(chunk)
+            if total_size > _MAX_ETAG_BYTES:
+                async def _passthrough_stream():
+                    for c in body_chunks:
+                        yield c
+                    async for rest in response.body_iterator:
+                        yield rest
+
+                response.body_iterator = _passthrough_stream()
+                return response
+        body = b"".join(body_chunks)
+    else:
+        body = getattr(response, "body", b"") or b""
+
+    etag = f'W/"{hashlib.sha256(body).hexdigest()[:16]}"'
+    vary_existing = response.headers.get("vary", "")
+    vary_parts = [v.strip() for v in vary_existing.split(",") if v.strip()]
+    for required_vary in ("Authorization", "Accept-Encoding"):
+        if not any(v.lower() == required_vary.lower() for v in vary_parts):
+            vary_parts.append(required_vary)
+    vary_value = ", ".join(vary_parts)
+    effective_cc = response.headers.get("cache-control") or "private, no-cache"
+
+    if_none_match = request.headers.get("if-none-match", "")
+    matched = etag in [tag.strip() for tag in if_none_match.split(",") if tag.strip()]
+
+    skip_headers = {b"content-length", b"content-encoding", b"etag", b"vary", b"cache-control"}
+    if matched:
+        skip_headers.add(b"content-type")
+        rebuilt = Response(status_code=304)
+    else:
+        rebuilt = Response(content=body, status_code=200, media_type=response.media_type)
+
+    preserved_raw = [(k, v) for k, v in response.raw_headers if k.lower() not in skip_headers]
+    preserved_raw.extend([
+        (b"etag", etag.encode("latin-1")),
+        (b"vary", vary_value.encode("latin-1")),
+        (b"cache-control", effective_cc.encode("latin-1")),
+    ])
+    rebuilt.raw_headers = preserved_raw
+    return rebuilt
+
+
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 app.add_middleware(
     CORSMiddleware,
@@ -947,9 +1034,11 @@ def register_user(user: schemas.ResidentCreate, request: Request, db: Session = 
     existing = db.query(models.Resident).filter(func.lower(models.Resident.email) == user.email).with_for_update().first()
     if existing and (existing.is_verified or not existing.is_active or existing.status not in (None, 'active', 'pending')):
         raise HTTPException(409, "This account already exists. Use sign-in or contact PULSO administration.")
+    if existing and existing.password_hash and not auth.verify_password(user.password, existing.password_hash):
+        raise HTTPException(409, "This account already exists. Use sign-in or contact PULSO administration.")
     if existing and existing.email_code_sent_at and existing.email_code_sent_at > resident_accounts.now() - timedelta(seconds=60):
         raise HTTPException(429, "A code was recently requested. Wait one minute before retrying.")
-    fields = user.model_dump(exclude={'password'})
+    fields = user.model_dump(exclude={'password'}, exclude_unset=True)
     barangay_label = fields.pop('barangay', None)
     if not fields.get('barangay_id') and barangay_label:
         from report_review import routing_area
@@ -2174,6 +2263,9 @@ async def analyze_report_only(
     request: Request,
     description: Optional[str] = Form(None),
     selected_categories: Optional[str] = Form(None),
+    lat: Optional[float] = Form(None),
+    lng: Optional[float] = Form(None),
+    location_metadata: Optional[str] = Form(None),
     image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: Optional[Union[models.Official, models.Resident]] = Depends(auth.get_optional_current_user)
@@ -2181,23 +2273,74 @@ async def analyze_report_only(
     """
     Return an ephemeral RELogic assessment; receipt and service verification are separate.
     """
-    from report_screening import MAX_IMAGE_BYTES, validate_analysis_image, finalize_analysis, analysis_digest, selected_categories as parse_selected_categories
+    from report_screening import MAX_IMAGE_BYTES, validate_analysis_image, finalize_analysis, analysis_digest, parse_selected_categories
     clean_description = (description or '').strip()
     if len(clean_description) > 5000 or '\x00' in clean_description:
         raise HTTPException(422, 'Use a report description of at most 5000 characters without null bytes.')
     from utils.rate_limiter import report_analysis_limiter
     report_analysis_limiter.check(request, identifier=f'{type(current_user).__name__}_{current_user.id}' if current_user else None)
     image_bytes = None
+    too_dark = False
     if image:
         image_bytes = await image.read(MAX_IMAGE_BYTES + 1)
-        validate_analysis_image(image_bytes)
+        from starlette.concurrency import run_in_threadpool
+        too_dark = await run_in_threadpool(validate_analysis_image, image_bytes)
     
     import system_settings
     selected = parse_selected_categories(selected_categories)
-    ai_analysis = system_settings.report_analysis(db,clean_description,image_data=image_bytes,
+    from report_intelligence import LocationEvidence, validate_point
+    try:
+        location = LocationEvidence.model_validate_json(location_metadata) if location_metadata else LocationEvidence()
+    except ValueError:
+        raise HTTPException(422, 'Invalid location evidence.') from None
+    validate_point(lat, lng, evidence=location)
+    ai_analysis = None if too_dark else system_settings.report_analysis(db,clean_description,image_data=image_bytes,
         selected_categories=selected)
-    return finalize_analysis(ai_analysis, has_image=bool(image_bytes),
-        input_digest=analysis_digest(clean_description,image_bytes), selected_categories=selected)
+    result = finalize_analysis(ai_analysis, has_image=bool(image_bytes),
+        input_digest=analysis_digest(clean_description,image_bytes,selected), selected_categories=selected,
+        location_evidence=location, latitude=lat, longitude=lng, too_dark=too_dark)
+
+    screening = result.get('screening') or {}
+    vf = screening.get('visual_finding') or {}
+    if (
+        bool(image_bytes)
+        and lat is not None
+        and lng is not None
+        and screening.get('submission_allowed') is True
+        and vf.get('finding') == 'facility_interior'
+        and vf.get('public_impact') == 'none_visible'
+        and (vf.get('confidence') or 0) >= 0.85
+        and screening.get('scene_context') != 'private_indoor_suspected'
+    ):
+        import maps_service
+        import gemini_service
+        from report_intelligence import issue_accuracy
+        from intake_decisions import match_facility_deterministically
+
+        acc_m = issue_accuracy(location, lat, lng)
+        facility_type = vf.get('facility_type') or 'unknown'
+        candidates = await maps_service.find_nearby_managed_facilities(
+            lat, lng, accuracy_m=acc_m, facility_type=facility_type
+        )
+        if candidates:
+            correlated = await run_in_threadpool(
+                gemini_service.correlate_nearby_facility,
+                result.get('image_analysis') or '',
+                vf.get('cues') or [],
+                facility_type,
+                candidates,
+                acc_m,
+            )
+            if correlated is None:
+                correlated = match_facility_deterministically(
+                    candidates, facility_type=facility_type, accuracy_m=acc_m
+                )
+            if correlated:
+                screening['facility_referral'] = correlated
+                reason_codes = screening.setdefault('reason_codes', [])
+                if 'live_facility_correlated' not in reason_codes:
+                    reason_codes.append('live_facility_correlated')
+    return result
 
 @app.post("/api/reports", response_model=schemas.ReportResponse, status_code=status.HTTP_201_CREATED)
 async def create_new_report(
@@ -2277,7 +2420,6 @@ async def create_new_report(
 
     # 4. Upload Security & Magic Byte Inspection
     image_bytes = None
-    image_url = None
     if image:
         image_bytes = await image.read()
         if len(image_bytes) == 0:
@@ -2321,6 +2463,16 @@ async def create_new_report(
                 raise HTTPException(409, 'Idempotency-Key was already used with different input. Keep the original draft for reconciliation.')
             return receipt(existing)
 
+    if not image_bytes or location_evidence.photo_source != 'camera' or not location_evidence.photo_captured_at:
+        raise HTTPException(422, report_media.CAPTURE_REQUIRED)
+    from starlette.concurrency import run_in_threadpool
+    from report_screening import DARK_PHOTO_MESSAGE, validate_analysis_image
+    if await run_in_threadpool(validate_analysis_image, image_bytes):
+        raise HTTPException(422, DARK_PHOTO_MESSAGE)
+    stamped_image, detailed_image = await run_in_threadpool(
+        report_media.stamp_capture, image_bytes, location_evidence.photo_captured_at, location_evidence.photo_device_fix,
+    )
+
     # AI/provider failure does not erase a valid observation or prevent review.
     import system_settings
     try:
@@ -2333,6 +2485,8 @@ async def create_new_report(
         location_evidence=location_evidence, latitude=lat, longitude=lng, items=items, selected_categories=labels)
     if ai_analysis['screening']['outcome'] == 'restricted_upload':
         raise HTTPException(400, ai_analysis.get('rejection_reason') or 'Please upload a clear photo showing the actual problem.')
+    from intake_nearby import suggestions
+    ai_analysis['screening']['nearby_public_concerns'] = suggestions(db, lat, lng, labels)
 
     # Determine Reporter Identity
     is_registered_resident = isinstance(current_user, models.Resident)
@@ -2346,16 +2500,14 @@ async def create_new_report(
     submission_src = submission_source or ("web_resident" if is_registered_resident else "web_guest")
 
 
-    if image_bytes:
-        file_extension = os.path.splitext(image.filename)[1].lower() if image.filename else ".jpg"
-        if file_extension not in [".jpg", ".jpeg", ".png", ".webp"]:
-            file_extension = ".jpg" if is_jpeg else (".png" if is_png else ".webp")
-            
-        unique_filename = f"report_{secrets.token_hex(8)}{file_extension}"
-        file_path = os.path.join(UPLOAD_DIR, unique_filename)
-        with open(file_path, "wb") as buffer:
-            buffer.write(image_bytes)
-        image_url = f"/api/uploads/reports/{unique_filename}"
+    image_id = f"report_{secrets.token_hex(8)}"
+    unique_filename = f"{image_id}.jpg"
+    file_path = os.path.join(UPLOAD_DIR, unique_filename)
+    original_dir = os.path.join(os.path.dirname(UPLOAD_DIR), "report-originals")
+    original_extension = ".jpg" if is_jpeg else (".png" if is_png else ".webp")
+    original_path = os.path.join(original_dir, image_id + original_extension)
+    detailed_path = os.path.join(original_dir, f"{image_id}.details.jpg")
+    image_url = f"/api/uploads/reports/{unique_filename}"
 
     # 6. Auto-reverse-geocode address if missing
     final_location_string = location_string
@@ -2391,7 +2543,18 @@ async def create_new_report(
         submitted_urgency=urgency,
     )
 
+    created_paths = []
     try:
+        os.makedirs(original_dir, exist_ok=True)
+        with open(original_path, "xb") as buffer:
+            created_paths.append(original_path)
+            buffer.write(image_bytes)
+        with open(file_path, "xb") as buffer:
+            created_paths.append(file_path)
+            buffer.write(stamped_image)
+        with open(detailed_path, "xb") as buffer:
+            created_paths.append(detailed_path)
+            buffer.write(detailed_image)
         db_report = crud.create_report(
             db=db, report=report_dto, resident_id=resident_id, ai_analysis=ai_analysis,
             tracking_token_hash=token_hash, queue_resident_receipt=is_registered_resident,
@@ -2399,8 +2562,11 @@ async def create_new_report(
         )
     except Exception as exc:
         db.rollback()
-        if image_url:
-            os.remove(file_path)
+        for path in created_paths:
+            try:
+                os.remove(path)
+            except FileNotFoundError:
+                pass
         if isinstance(exc, IntegrityError) and scoped_key:
             existing = db.query(models.Report).filter_by(intake_key_hash=scoped_key).first()
             if existing and existing.intake_request_hash == digest:
@@ -2621,7 +2787,7 @@ def provide_report_information(
 
 @app.post("/api/reports/{report_id}/claim", response_model=schemas.ReportClaimResponse)
 def claim_guest_report(
-    report_id: int,
+    report_id: str,
     req: schemas.ReportClaimRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -2649,7 +2815,13 @@ def claim_guest_report(
         )
 
     # 1. Lookup target report
-    report = crud.get_report(db, report_id=report_id)
+    reference = report_id.strip().upper()
+    report = db.query(models.Report).filter(models.Report.ticket_id == reference).with_for_update().first()
+    numeric_id = reference.removeprefix('RPT-').removeprefix('PULSO-')
+    if report is None and numeric_id.isascii() and numeric_id.isdecimal() and len(numeric_id) <= 10:
+        legacy_id = int(numeric_id)
+        if legacy_id <= 2147483647:
+            report = crud.get_report(db, report_id=legacy_id, for_update=True)
     if not report:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -2695,9 +2867,6 @@ def claim_guest_report(
        (report.contact_phone and current_user.phone_number and report.contact_phone == current_user.phone_number):
         report.contact_verified = True
 
-    db.commit()
-    db.refresh(report)
-
     # 6. Immutable Audit Log Entry
     import json
     audit_entry = gov_models.AuditLog(
@@ -2716,12 +2885,11 @@ def claim_guest_report(
     db.add(audit_entry)
 
     # 7. In-App Notification
-    crud._create_notification(
-        db=db,
+    db.add(models.Notification(
         resident_id=current_user.id,
         title="Report Linked",
         message=f"Report #{report.ticket_id} ({report.category}) has been successfully linked to your account."
-    )
+    ))
     db.commit()
 
     return schemas.ReportClaimResponse(

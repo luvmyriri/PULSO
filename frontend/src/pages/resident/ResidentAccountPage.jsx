@@ -80,7 +80,6 @@ const ProfileView = ({
     }, [activeSubView]);
     const [editingField, setEditingField] = useState(null); // 'email' | 'phone' | null
     const [tempValues, setTempValues] = useState({ email: user.email || '', phone: user.phone || '' });
-    const [activeTooltip, setActiveTooltip] = useState(null); // 'verified' | 'name' | 'barangay' | 'address' | null
     const [cropModalData, setCropModalData] = useState(null); // { imageSrc, naturalWidth, naturalHeight, revokeUrl }
     const fileInputRef = useRef(null);
 
@@ -1236,35 +1235,13 @@ const ProfileView = ({
                                         />
                                     </div>
 
-                                    {/* Verified Resident Trust Badge */}
                                     <div className="text-center space-y-2 w-full flex flex-col items-center">
-                                        <div
-                                            className="relative inline-flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 dark:bg-emerald-500/10 rounded-full border border-emerald-200 dark:border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.1)] cursor-pointer select-none group transition-colors"
-                                            onClick={() => setActiveTooltip(activeTooltip === 'verified' ? null : 'verified')}
-                                            onMouseEnter={() => setActiveTooltip('verified')}
-                                            onMouseLeave={() => setActiveTooltip(null)}
-                                        >
-                                            <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                                                {t('dashboard.profile.verified', { defaultValue: 'Verified Resident' })}
+                                        {user.accountConfirmed && (
+                                            <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                                                <ShieldCheck size={16} aria-hidden="true" />
+                                                {t('onboarding.accountConfirmed')}
                                             </span>
-                                            <Info size={12} className="text-emerald-500/70 dark:text-emerald-400/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
-
-                                            <AnimatePresence>
-                                                {activeTooltip === 'verified' && (
-                                                    <motion.div
-                                                        initial={{ opacity: 0, y: 6 }}
-                                                        animate={{ opacity: 1, y: 0 }}
-                                                        exit={{ opacity: 0, y: 6 }}
-                                                        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl text-left z-30 pointer-events-none"
-                                                    >
-                                                        <p className="text-[11px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
-                                                            ✓ Official Resident of Caloocan City. Verified against Barangay Registry records.
-                                                        </p>
-                                                    </motion.div>
-                                                )}
-                                            </AnimatePresence>
-                                        </div>
+                                        )}
 
                                         <h3 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight">{user.fullName}</h3>
                                         <p className="text-[12px] font-mono text-slate-500 dark:text-slate-400">

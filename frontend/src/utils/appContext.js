@@ -8,10 +8,7 @@
  * - Explicit app launch flag (URL search parameter e.g. ?mode=standalone)
  * - Native app wrapper / webview bridges (Capacitor, Cordova, Flutter WebView)
  *
- * Governs first-launch onboarding tutorial state so that:
- * - First launch in installed mobile app shows the tutorial.
- * - Completed/skipped tutorial directs returning users to resident home / report.
- * - Residents can replay the tutorial anytime from Settings or Help.
+ * Stores tutorial completion so the optional guide can track its own progress.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 

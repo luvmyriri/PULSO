@@ -1,0 +1,122 @@
+"Work type","Summary","Description","Work item ID","Parent"
+"Epic","PULSO RELogic and resident reporting","Outcome
+Let residents report infrastructure concerns with photo and location evidence, track the same ticket, and hand that ticket to an authorized government reviewer.
+
+Scope
+Android guest and sign-in paths, optional email-confirmed account and guest claim, geotag and screening data, tracking, and reviewer handoff.
+
+Delivery evidence
+The workspace includes teammate revisions through 84e8a295. Local end-to-end reporting and 91 backend tests passed. The candidate is pending release. Track policy decisions and the known Android source attribution bug in the child items.
+
+References
+docs/jira/README.md and docs/jira/reporting-qa.md","1",""
+"Task","BA-01 · Record reporting rules and open policy decisions","Business outcome
+Document what a resident can report, what staff must review, and when service responsibility is sufficiently established for a referral.
+
+Observed rules
+Guest reporting works without an account. The current form requires name and email. Regular account signup confirms email. City-boundary validation does not establish maintenance responsibility for a facility.
+
+Decisions to record
+Product owner confirms whether guest contact fields must remain mandatory. City Engineering service-policy owner confirms supported areas and verified facility referral conditions. Record the approval date, owner and exceptions.
+
+Evidence
+PRODUCT.md, approved product principles. RELogic development plan, proposed eligibility policy. QA cases RF-07 and RF-14.","11","1"
+"Story","DEV-01 · Report as a guest and track the receipt","User outcome
+As a resident without an account, I can start a report and follow it with the ticket and tracking code.
+
+Acceptance criteria
+Choose Report as a guest from Android reporting options. Attach a photo and add report details. Two selected categories are saved on one ticket. The issued tracking code opens the same ticket and authorized photo. Contact details stay private.
+
+Status
+Implemented and verified locally. The current app requires name and email. Product decision is tracked in BA-01.
+
+Tests
+RF-01, RF-04, RF-05, RF-06, RF-11 and RF-14.","12","1"
+"Story","DEV-02 · Sign in, resume reporting and link a guest ticket","User outcome
+As a resident, I can sign in from Report a problem and continue reporting. I can also save a previous guest report in My Reports.
+
+Acceptance criteria
+Sign-in returns to the reporting wizard. The backend saves a signed-in submission under the authenticated resident. Account creation uses email confirmation. Linking a guest report requires an explicit action and the private receipt code, and keeps the same ticket.
+
+Status
+Implemented and verified locally. This onboarding change is pending release.
+
+Tests
+RF-02, RF-03, RF-06 and RF-11.","13","1"
+"Story","DEV-03 · Route intake to an available reviewer","User outcome
+As an eligible government reviewer, I receive the original report in My Work and can ask for clarification.
+
+Acceptance criteria
+An available authorized reviewer receives the ticket using the district and workload rules. Assignment history and reviewer notification persist. A request for information reaches the resident. A reply updates the same docket. Intake does not create a work order.
+
+Status
+Verified locally for an available reviewer and two incoming reports.
+
+Tests
+RF-08. Government review regression evidence in docs/jira/reporting-qa.md.","14","1"
+"Story","DEV-04 · Preserve photo, geotag and screening evidence","User outcome
+As an engineering reviewer, I can see which evidence the resident submitted, what location accuracy was measured, and which findings still need review.
+
+Acceptance criteria
+Store coordinates, provenance and reported accuracy. Keep a device estimate separate from a confirmed incident pin. Recompute screening at submission. Flag uncertainty for staff review. Nearby suggestions expose eligible public context and keep independent resident tickets.
+
+Status
+Verified against synthetic inputs and actual backend persistence. Field accuracy and detector performance are pending physical validation. Service responsibility decisions are tracked in BA-01.
+
+Tests
+RF-04, RF-05, RF-07, RF-09 and RF-10.","15","1"
+"Task","INT-01 · Record integration and prepare the release candidate","Development steps
+Reconcile teammate changes through 84e8a295 with local onboarding and Android entry. Keep the GPS-aware address lookup, credential protection and existing signed release compatibility. Review the diff and attach the final pull request and intended release build to this work item.
+
+Observed result
+Workspace integration and local QA are complete for the recorded scope. No final release version or publication date is assigned to the new onboarding candidate.
+
+Acceptance criteria
+The handoff identifies the tested source, integration decisions and build artifacts. Release links match the deployed version once published.","16","1"
+"Task","QA-01 · Record app-to-backend reporting acceptance","Environment
+Android-mode browser running the actual frontend, local FastAPI and disposable PostGIS. GPS, AI response, email delivery and CAPTCHA use test fixtures.
+
+Steps
+Run guest with two categories, track the receipt, repeat the original intake operation, create an account and claim it, then run the signed-in path from the sheet. Inspect both records in the government queue. Exercise the reviewer clarification and resident reply.
+
+Expected
+Two independent database records, matching receipts and media, correct ownership, correct routing, and feedback on the original ticket.
+
+Actual
+Passed RF-01 through RF-08 in the local E2E run. RF-12 separately identified an attribution defect.
+
+Evidence
+docs/jira/reporting-qa.md. Execution evidence and report data must be synthetic or redacted.","17","1"
+"Task","QA-02 · Record backend and entry regression coverage","Run
+Use the guarded PostGIS verifier with report intake, receipt, media, resident integration, report intelligence, screening and address privacy suites. Run the native entry tests in English and Filipino.
+
+Expected
+Outside-city intake is refused. Invalid precheck images fail. Uncertain screening can reach review. Nearby suggestions omit unreviewed concerns. Guest/sign-in choices and dismissal work.
+
+Actual
+91 backend tests passed, zero failed or skipped. The native entry checks passed. Cases RF-07, RF-09, RF-10 and RF-11 are detailed in docs/jira/reporting-qa.md.","18","1"
+"Bug","BUG-25 · Android reports are attributed to the web channel","Environment
+Android-mode reporting through the local API and disposable PostGIS.
+
+Reproduction
+Submit once as a guest and once after sign-in. Inspect the API submission_source and the stored record.
+
+Expected
+The channel identifies Android independently of guest or registered reporter type, using the source values agreed with analytics consumers.
+
+Actual
+Android sent web_guest and web_resident. Both tickets were accepted and assigned. Source-channel analytics can miscount Android traffic.
+
+Retest
+Repeat RF-12 for guest and signed-in Android and compare against both web paths. Verify the stored fields and analytics interpretation.","19","1"
+"Task","QA-03 · Verify the onboarding release on a physical Android phone","Pending acceptance
+Install the intended signed candidate on a physical Android device. Record version, camera behavior, measured GPS accuracy, Maps tiles and place/address search, hosted CAPTCHA, actual test-mail delivery, tracking and in-app update behavior. Use an authorized test environment.
+
+Expected
+The intended device and build pass the critical paths using live provider and sensor inputs. Release evidence identifies the exact build tested.
+
+Current evidence
+Local E2E passes with simulated inputs. Published build 2.4.42 (43) passed Maps browser and emulator update checks. The current onboarding candidate is pending physical-device acceptance.
+
+Tests
+RF-13. Also retest the Android source attribution finding (RF-12) when a fix is included.","20","1"

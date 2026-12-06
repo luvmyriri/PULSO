@@ -42,14 +42,14 @@ if not exists:
     run(str(ROOT / 'scripts/db_schema.py'), 'bootstrap')
     run('-m', 'alembic', 'stamp', 'c455ca49f6d5')
 run('-m', 'alembic', 'upgrade', 'head')
-run(str(ROOT / 'scripts/db_schema.py'), 'inventory', '--output', str(ROOT / 'backend/schema/head_31c5d6e7f8a9.inventory.json'))
+run(str(ROOT / 'scripts/db_schema.py'), 'inventory', '--output', str(ROOT / 'backend/schema/head_32d6e7f8a9b0.inventory.json'))
 if sys.argv[1:] in (['--browser-review'], ['--browser-resume']):
     if sys.argv[1:] == ['--browser-review']:
         run('-m', 'tests.government_browser_fixture')
     # Never replace the configured application's API with disposable review data.
     run('-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', '33160')
 else:
-    tests = sys.argv[1:] or ['tests/test_government_workspace.py', 'tests/test_government_access_guards.py', 'tests/test_extended_command_reliability.py', 'tests/test_staff_accounts.py','tests/test_operational_settings.py','tests/test_resident_administration.py','tests/test_project_coordination.py','tests/test_notification_delivery.py','tests/test_retained_operations.py']
+    tests = sys.argv[1:] or ['tests/test_government_workspace.py', 'tests/test_government_access_guards.py', 'tests/test_extended_command_reliability.py', 'tests/test_staff_accounts.py','tests/test_operational_settings.py','tests/test_resident_administration.py','tests/test_project_coordination.py','tests/test_notification_delivery.py','tests/test_retained_operations.py','tests/test_government_lifecycle_acceptance.py','tests/test_report_reopening.py']
     report=ROOT/'backend/.pytest_cache/government-core-junit.xml'
     try:
         run('-m','pytest',*tests,'-q','--disable-warnings','--junitxml='+str(report))

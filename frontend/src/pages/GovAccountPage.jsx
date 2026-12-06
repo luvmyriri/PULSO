@@ -80,11 +80,22 @@ export default function GovAccountPage() {
     const officialId = person?.official_id || (person?.id ? `ENG-${String(person.id).padStart(5, '0')}` : 'ENG-STAFF');
     const initials = getInitials(person?.name);
 
+    const accountSearchPanels = person && !record.error
+        ? [
+            { id: 'account-assignment', label: 'Official Assignment & Jurisdiction' },
+            { id: 'account-contact', label: 'Contact Information' },
+            { id: 'account-security', label: 'Security & Credentials' },
+        ]
+        : [];
+
     return (
         <GovWorkspace
             title="Your account"
             description="Your staff profile, official assignment, contact details, and credentials."
             parent={{ to: '/gov/dashboard', label: 'My work' }}
+            onRefresh={record.reload}
+            refreshing={record.loading}
+            searchPanels={accountSearchPanels}
         >
             <GovState loading={record.loading && !person} error={record.error} onRetry={record.reload} />
 
@@ -147,7 +158,7 @@ export default function GovAccountPage() {
                     </div>
 
                     {/* Card 1: Official Assignment & Jurisdiction */}
-                    <section className="gov-account-card" aria-labelledby="section-assignment-heading">
+                    <section id="account-assignment" tabIndex={-1} className="gov-account-card" aria-labelledby="section-assignment-heading">
                         <div className="gov-account-card__header">
                             <div className="gov-account-card__title-group">
                                 <div className="gov-account-card__icon" aria-hidden="true">
@@ -208,7 +219,7 @@ export default function GovAccountPage() {
                     </section>
 
                     {/* Card 2: Contact Details */}
-                    <section className="gov-account-card" aria-labelledby="section-contact-heading">
+                    <section id="account-contact" tabIndex={-1} className="gov-account-card" aria-labelledby="section-contact-heading">
                         <div className="gov-account-card__header">
                             <div className="gov-account-card__title-group">
                                 <div className="gov-account-card__icon" aria-hidden="true">
@@ -263,7 +274,7 @@ export default function GovAccountPage() {
                     </section>
 
                     {/* Card 3: Security & Credentials */}
-                    <section className="gov-account-card" aria-labelledby="section-security-heading">
+                    <section id="account-security" tabIndex={-1} className="gov-account-card" aria-labelledby="section-security-heading">
                         <div className="gov-account-card__header">
                             <div className="gov-account-card__title-group">
                                 <div className="gov-account-card__icon" aria-hidden="true">

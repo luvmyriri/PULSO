@@ -16,10 +16,12 @@
  * Pass allowedRoles={null} or omit it to allow ANY authenticated user.
  */
 
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import GovModuleGate from './government/GovModuleGate';
+import { useGovPersistentShell } from './government/GovPersistentShell';
+import { animatePageEnter, animateShellMount, attachWorkspaceInteractions, observeContentArrival } from './government/govMotion';
 import { governmentRouteModule } from '../utils/governmentRouteAccess';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { ShieldX, LogOut, ChevronLeft } from 'lucide-react';
 import { checkPermission } from '../utils/rbac_utils';
 import { getAuthToken, getAuthUser, clearAuthSession } from '../utils/authSession';
@@ -138,11 +140,38 @@ const UnauthorizedPage = ({ userRole, allowedRoles }) => {
     );
 };
 
+function GovExperienceHost({ direction, routeKey, children }) {
+    const ref = useRef(null);
+
+    useEffect(() => attachWorkspaceInteractions(ref.current), []);
+
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const shellTl = animateShellMount(el);
+        const pageTl = animatePageEnter(el, direction);
+        const stopArrival = observeContentArrival(el);
+        return () => {
+            stopArrival();
+            shellTl?.kill();
+            pageTl?.kill();
+        };
+    }, [routeKey, direction]);
+
+    return (
+        <div ref={ref} className="gov-experience" data-sidebar-direction={direction}>
+            {children}
+        </div>
+    );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ProtectedRoute gate
 // ─────────────────────────────────────────────────────────────────────────────
-const ProtectedRoute = ({ children, allowedRoles = null, requiredPermission = null, governmentOnly = false }) => {
+const ProtectedRoute = ({ children, allowedRoles = null, requiredPermission = null, governmentOnly = false, modulePending }) => {
     const location = useLocation();
+    const navigationType = useNavigationType();
+    const inPersistentShell = Boolean(useGovPersistentShell());
 
     // Read auth state
     const token = getAuthToken();
@@ -170,9 +199,12 @@ const ProtectedRoute = ({ children, allowedRoles = null, requiredPermission = nu
     }
 
     const module = governmentRouteModule(location.pathname, location.search);
-    const content = module ? <GovModuleGate module={module}>{children}</GovModuleGate> : children;
+    const content = module ? <GovModuleGate module={module} pending={modulePending}>{children}</GovModuleGate> : children;
+    if (inPersistentShell) return content;
+    const direction = navigationType === 'PUSH' ? location.state?.sidebarDirection : undefined;
+    const routeKey = `${location.pathname}${location.search}`;
     return location.pathname.startsWith('/gov') || governmentOnly
-        ? <div className="gov-experience">{content}</div>
+        ? <GovExperienceHost direction={direction} routeKey={routeKey}>{content}</GovExperienceHost>
         : content;
 };
 

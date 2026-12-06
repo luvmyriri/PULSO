@@ -1,4 +1,11 @@
-import ExcelJS from 'exceljs/dist/exceljs.min.js';
+let excelJsPromise = null;
+
+function getExcelJS() {
+    if (!excelJsPromise) {
+        excelJsPromise = import('exceljs/dist/exceljs.min.js').then(mod => mod.default || mod);
+    }
+    return excelJsPromise;
+}
 
 /**
  * Neutralizes potential formula injection tokens (CWE-1236) in exported strings.
@@ -64,6 +71,7 @@ export async function exportToStyledXLSX({
 }) {
     if (!columns.length) return false;
 
+    const ExcelJS = await getExcelJS();
     const wb = new ExcelJS.Workbook();
     wb.creator = 'PULSO — City Engineering Department Management System';
     wb.lastModifiedBy = 'PULSO Government Portal';

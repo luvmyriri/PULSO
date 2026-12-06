@@ -1,66 +1,76 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { captureWatermark, cameraFrameProvenance } from '../../utils/captureLocation';
 import { formatWatermarkAddress } from '../../utils/locationPrivacy';
 import { formatWatermarkCoordinates } from '../../utils/watermark';
-import { cameraFrameProvenance } from '../../utils/captureLocation';
 
-// Display metadata separately from the encoded camera frame. The report retains
-// the original image and capture provenance for review and analysis.
-export default function CameraWatermark({ metadata, status, capturedAt, sample = false }) {
-    const { t, i18n } = useTranslation();
-    const overlay = useRef(null);
+export default function CameraWatermark({ capture, liveStatus, metadata }) {
+    const { t } = useTranslation();
+    const live = Boolean(liveStatus);
     const [now, setNow] = useState(Date.now);
+    const overlay = useRef(null);
+    useEffect(() => {
+        if (!live) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [live]);
+
     useLayoutEffect(() => {
         const node = overlay.current;
         const frame = node?.parentElement;
-        const deck = node?.closest('[role="dialog"]')?.querySelector('footer');
-        if (!frame || !deck) return;
-        const position = () => {
-            const bounds = frame.getBoundingClientRect();
-            // The existing full-screen camera deck overlays part of the frame.
-            // Keep the complete stamp above it for every camera ratio.
-            node.style.bottom = `${Math.max(0, bounds.bottom - deck.getBoundingClientRect().top + 16)}px`;
+        const deck = live ? frame?.closest('[role="dialog"]')?.querySelector('footer') : null;
+        if (live && frame && deck) {
+            const position = () => {
+                const overlap = frame.getBoundingClientRect().bottom - deck.getBoundingClientRect().top;
+                node.style.bottom = `${Math.max(0, overlap) + 6}px`;
+            };
+            position();
+            const observer = new ResizeObserver(position);
+            observer.observe(frame);
+            observer.observe(deck);
+            window.addEventListener('resize', position);
+            return () => { observer.disconnect(); window.removeEventListener('resize', position); };
+        }
+        const image = node?.parentElement?.querySelector('img');
+        if (!image) return;
+        const alignToPhoto = () => {
+            const { naturalWidth, naturalHeight, clientWidth, clientHeight } = image;
+            if (!naturalWidth || !naturalHeight) return;
+            const visibleWidth = Math.min(clientWidth, clientHeight * naturalWidth / naturalHeight);
+            node.style.insetInline = `${(clientWidth - visibleWidth) / 2}px`;
         };
-        position();
-        const observer = new ResizeObserver(position);
-        observer.observe(frame);
-        observer.observe(deck);
-        window.addEventListener('resize', position);
-        return () => { observer.disconnect(); window.removeEventListener('resize', position); };
-    }, []);
-    useEffect(() => {
-        if (capturedAt) return;
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, [capturedAt]);
+        alignToPhoto();
+        const observer = new ResizeObserver(alignToPhoto);
+        observer.observe(image);
+        image.addEventListener('load', alignToPhoto);
+        return () => {
+            observer.disconnect();
+            image.removeEventListener('load', alignToPhoto);
+        };
+    }, [live]);
 
-    const selected = metadata?.location || metadata?.reportLocation || metadata?.coordinates;
-    const hasSelected = Boolean(formatWatermarkCoordinates({ location: selected }));
-    const fix = cameraFrameProvenance([status?.fix], capturedAt || now).deviceFix;
-    const point = hasSelected ? selected : fix ? { lat: fix.latitude, lng: fix.longitude } : null;
-    const coordinates = formatWatermarkCoordinates({ location: point });
-    const address = hasSelected ? formatWatermarkAddress(
-        metadata?.structuredAddress || metadata?.locationAddress || selected?.structuredAddress || selected?.address,
-        selected,
-    ) : '';
-    const timestamp = new Date(capturedAt || now).toLocaleString(i18n.language?.startsWith('tl') ? 'fil-PH' : 'en-PH', {
-        month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
-    });
-    // Accuracy describes a measured device fix, never a manually selected pin.
-    const sameFix = fix && point && Math.abs(point.lat - fix.latitude) < 0.000001 && Math.abs(point.lng - fix.longitude) < 0.000001;
-    const accuracy = sameFix && fix.accuracy_m != null ? Math.max(1, Math.round(fix.accuracy_m)) : null;
+    const frame = live ? cameraFrameProvenance([liveStatus.fix], now) : capture;
+    const watermark = captureWatermark(frame);
+    if (!watermark) return null;
 
-    const source = hasSelected ? t('captureLocation.watermarkSelected') : t('captureLocation.watermarkDevice');
+    const selectedPoint = live ? metadata?.location || metadata?.reportLocation || metadata?.coordinates : null;
+    const selectedCoordinates = selectedPoint && formatWatermarkCoordinates({ location: selectedPoint });
+    const coordinates = selectedCoordinates || watermark.coordinates;
+    const livePoint = selectedCoordinates ? selectedPoint : frame.deviceFix && {
+        lat: frame.deviceFix.latitude, lng: frame.deviceFix.longitude,
+    };
+    const address = live && livePoint ? formatWatermarkAddress(selectedCoordinates
+        ? metadata.structuredAddress || selectedPoint.structuredAddress || metadata.locationAddress || selectedPoint.address
+        : null, livePoint) : '';
 
-    return <div ref={overlay} data-camera-watermark className="pulso-camera-watermark">
+    return <div ref={overlay} className="pulso-camera-watermark" data-camera-watermark>
         <div className="pulso-camera-watermark__heading">
-            <span className="font-bold"><span className="text-[#ff8a3d]">PULSO</span> · Caloocan City</span>
-            <time dateTime={new Date(capturedAt || now).toISOString()}>{timestamp}</time>
+            <strong><span className="pulso-camera-watermark__brand">PULSO</span> · Caloocan City</strong>
+            <time dateTime={frame.capturedAt}>{watermark.timestamp}</time>
         </div>
-        {(sample || !point) && <p>{t(sample ? 'captureLocation.watermarkSample' : 'captureLocation.watermarkUnavailable')}</p>}
-        {point && <div role="group" aria-label={source}>
+        <div role="group" aria-label={t(selectedCoordinates ? 'captureLocation.watermarkSelected' : 'captureLocation.watermarkDevice')}>
             {address && <p className="pulso-camera-watermark__address">{address}</p>}
-            {coordinates && <p>{coordinates}{accuracy != null && <span aria-label={t('captureLocation.watermarkAccuracy', { accuracy })}>{` (±${accuracy}m)`}</span>}</p>}
-        </div>}
+            <p>{coordinates || t('captureLocation.watermarkGpsUnavailable')}</p>
+        </div>
     </div>;
 }

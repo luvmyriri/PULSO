@@ -36,7 +36,7 @@ function SectionSkeleton({ height = 'h-72', title = 'Loading...' }) {
  * Landing (PULSO Civic Portal)
  * ─────────────────────────────────────────────────────────────────────────────
  * - Public Website: Retains full civic portal landing page (Hero, Map, News, etc.)
- * - Installed Mobile App: Shows splash/tutorial before the resident entry.
+ * - Installed Mobile App: Opens the resident entry after the splash.
  *   - First launch: routes to 5-step MobileAppTutorial.
  *   - Returning user: routes to resident dashboard if signed in, or shows the
  *     public landing so guests can report, track, sign in, or register.

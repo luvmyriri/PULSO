@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import GovReportsDashboard from './GovReportsDashboard';
-import GovReportsMapPage from './GovReportsMapPage';
-import GovAnalyticsPage from './GovAnalyticsPage';
-import AdministrationWorkspacePage from './AdministrationWorkspacePage';
-import PredictiveMaintenancePage from './PredictiveMaintenancePage';
-import RecordsWorkspacePage from './RecordsWorkspacePage';
-import WorkOrdersPage from './WorkOrdersPage';
-import GovDivisionPage from './GovDivisionPage';
+import {
+    loadAdministrationWorkspacePage,
+    loadGovAnalyticsPage,
+    loadGovDivisionPage,
+    loadGovReportsDashboard,
+    loadGovReportsMapPage,
+    loadPredictiveMaintenancePage,
+    loadRecordsWorkspacePage,
+    loadWorkOrdersPage,
+} from '../components/government/routePrefetch';
 import GovSystemBanner from '../components/GovSystemBanner';
 import { useGovernmentData } from '../utils/governmentApi';
 import { GovState } from '../components/government/GovWorkspace';
@@ -17,13 +19,30 @@ import {
     readGovernmentUser,
 } from '../components/governmentWorkspaceConfig';
 
+const GovReportsDashboard = lazy(loadGovReportsDashboard);
+const GovReportsMapPage = lazy(loadGovReportsMapPage);
+const GovAnalyticsPage = lazy(loadGovAnalyticsPage);
+const AdministrationWorkspacePage = lazy(loadAdministrationWorkspacePage);
+const PredictiveMaintenancePage = lazy(loadPredictiveMaintenancePage);
+const RecordsWorkspacePage = lazy(loadRecordsWorkspacePage);
+const WorkOrdersPage = lazy(loadWorkOrdersPage);
+const GovDivisionPage = lazy(loadGovDivisionPage);
+
+function ClosedOperationsView() {
+    return <GovDivisionPage workspace="operations" activePathOverride="/gov/reports-archive" />;
+}
+
+function UpdatesOperationsView() {
+    return <GovDivisionPage workspace="operations" activePathOverride="/gov/advisories" />;
+}
+
 const VIEW_COMPONENTS = {
     operations: {
         dispatch: GovReportsMapPage,
         reports: GovReportsDashboard,
         'work-orders': WorkOrdersPage,
-        closed: () => <GovDivisionPage workspace="operations" activePathOverride="/gov/reports-archive" />,
-        updates: () => <GovDivisionPage workspace="operations" activePathOverride="/gov/advisories" />,
+        closed: ClosedOperationsView,
+        updates: UpdatesOperationsView,
     },
     records: {
         registry: RecordsWorkspacePage,
@@ -86,7 +105,9 @@ export default function GovernmentWorkspaceRoute({ workspace }) {
                 />
             )}
             <GovSystemBanner autoOffline={true} />
-            <ActiveComponent workspace={workspace} />
+            <Suspense fallback={<div className="gov-page-suspense" aria-busy="true" />}>
+                <ActiveComponent workspace={workspace} />
+            </Suspense>
         </div>
     );
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Copy, Plus, RefreshCw } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovTabs, GovSelect, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate } from '../components/government/GovWorkspace';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
 import { ADMIN_VIEWS } from '../utils/adminAccess';
@@ -24,7 +24,7 @@ export default function StaffAdministrationPage() {
     const trigger=useRef(null);
     function change(name,value) { setParams(current => {const next=new URLSearchParams(current); value && value!=='all' ? next.set(name,value) : next.delete(name); if (['search','status'].includes(name)) {next.delete('page');next.delete('staff_page');} return next;},{replace:name==='search'}); }
     function close() {change('user','');requestAnimationFrame(() => trigger.current?.focus());}
-    return <GovWorkspace title="Staff and roles" description="Staff access, district assignments and account recovery." actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search name, email or role" /><div className="gov-page-actions__group"><GovButton onClick={records.reload} disabled={records.loading}><RefreshCw size={15}/> Refresh</GovButton>{options.data?.can_manage && <GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Invite staff</GovButton>}</div></>}>
+    return <GovWorkspace title="Staff and roles" description="Staff access, district assignments and account recovery." onRefresh={records.reload} refreshing={records.loading} actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search name, email or role" />{options.data?.can_manage && <div className="gov-page-actions__group"><GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Invite staff</GovButton></div>}</>}>
         <AdministrationTabs value="staff" access={access.data}/>
         <div className="gov-summary-line"><GovSelect label="Account status" value={status} onChange={value=>change('status',value)} options={[{value:'all',label:'All accounts'},{value:'active',label:'Active'},{value:'invited',label:'Invited'},{value:'deactivated',label:'Deactivated'}]}/>{records.data && <span>{records.data.total} matching accounts</span>}</div>
         <GovState loading={records.loading&&!records.data} error={records.error||options.error||access.error} onRetry={()=>{records.reload();options.reload();access.reload();}}/>
@@ -111,7 +111,7 @@ export function AdministrationAuditPage(){
     const access=useGovernmentData('/api/admin/access');
     const records=useGovernmentData(`/api/admin/audit-logs?page=${page}&page_size=15`);
     const coverage=useGovernmentData('/api/admin/audit-integrity');
-    return <GovWorkspace title="Administration activity" actions={<GovButton onClick={()=>{records.reload();coverage.reload();}}><RefreshCw size={15}/> Refresh</GovButton>}>
+    return <GovWorkspace title="Administration activity" onRefresh={()=>{records.reload();coverage.reload();}} refreshing={records.loading || coverage.loading}>
         <AdministrationTabs value="audit" access={access.data}/><GovState loading={records.loading&&!records.data} error={records.error||coverage.error||access.error} onRetry={()=>{records.reload();coverage.reload();access.reload();}}/>
         {coverage.data&&<p className="gov-note">{coverage.data.total_audit_events} events recorded. Historical integrity verification is not configured.</p>}
         {records.data&&!records.error&&<GovTable label="Administrative activity history" rows={records.data.items} rowKey={row=>row.id} pagination={{total:records.data.total,page,onChange:value=>setParams(current=>{const next=new URLSearchParams(current);next.set('page',String(value));return next;})}} columns={[{key:'action',label:'Action'},{key:'actor',label:'Staff member'},{key:'timestamp',label:'Recorded'}]}/>}

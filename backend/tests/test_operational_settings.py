@@ -169,6 +169,28 @@ def test_provider_fallback_remains_manual_not_a_medium_severity_assessment(conte
     assert result['analysis_status']=='unavailable' and result['severity_score'] is None and result['urgency'] is None
 
 
+@pytest.mark.parametrize('provider_result,expected_state', [
+    ({}, 'unavailable'),
+    ({'analysis_status':'unavailable'}, 'unavailable'),
+    ({'analysis_status':'disabled'}, 'disabled'),
+    ({'analysis_status':'unexpected'}, 'unavailable'),
+])
+def test_provider_unavailability_cannot_be_relabelled_as_a_suggested_assessment(context,monkeypatch,provider_result,expected_state):
+    client,sessions,tokens=context
+    monkeypatch.setattr(gemini_service,'_SDK_READY',True);monkeypatch.setattr(gemini_service,'AI_DISABLED',False)
+    with patch('gemini_service.analyze_report',return_value=provider_result) as provider:
+        response=client.post('/api/reports/analyze',data={'description':'SAMPLE road report',
+            'selected_categories':'["Roads & Bridges"]'})
+    assert response.status_code==200,response.text
+    result=response.json()
+    assert result['analysis_status']==expected_state and result['provider_used'] is False
+    assert result['category'] is None and result['severity_score'] is None
+    assert result['screening']['category_fit']=='not_assessed'
+    assert result['screening']['submission_allowed'] is True
+    assert result['screening']['requires_human_review'] is True
+    provider.assert_called_once_with('SAMPLE road report',image_data=None,selected_categories=['Roads & Bridges'])
+
+
 def test_invalid_saved_automation_value_fails_closed_without_rewriting_it(context):
     client,sessions,tokens=context
     with sessions() as db:

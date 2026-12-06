@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { GoogleMap, CircleF } from '@react-google-maps/api';
-import { Layers, LocateFixed, RefreshCw } from 'lucide-react';
+import { Layers, LocateFixed } from 'lucide-react';
 import { useGoogleMaps } from '../contexts/GoogleMapsContext';
 import ReportDensityLayer from '../components/maps/ReportDensityLayer';
 import { CaloocanLayers, ReportPins, AssetShape, extendGeometry, extendBarangay, extendCity, barangayKey } from '../components/maps/CivicMapLayers';
@@ -84,9 +84,9 @@ export default function GovReportsMapPage() {
         window.gm_authFailure = () => { setMapAuthError(true); previous?.(); };
         return () => { window.gm_authFailure = previous; };
     }, []);
-    return <GovWorkspace title="Reports map" parent={{ label: backLabel, to: backTo }} actions={<>
+    return <GovWorkspace title="Reports map" parent={{ label: backLabel, to: backTo }} onRefresh={records.reload} refreshing={records.loading} refreshLabel="Refresh reports" actions={<>
         <GovSearch value={search} onChange={v => change('search', v)} placeholder="Search report, issue or address" />
-        <div className="gov-page-actions__group"><ReportViewToggle mode="map" tableTo={`/gov/reports?${listParams}`} mapTo={`/gov/map?${params}`} /><GovButton disabled={records.loading} onClick={records.reload}><RefreshCw size={15} /> Refresh reports</GovButton></div>
+        <div className="gov-page-actions__group"><ReportViewToggle mode="map" tableTo={`/gov/reports?${listParams}`} mapTo={`/gov/map?${params}`} /></div>
     </>}>
         <div className="report-map-controls"><div className="report-map-status-tabs" aria-label="Report status view">{[['all','All reports'],['open','Open'],['resolved','Resolved']].map(([value,label]) => <GovButton key={value} aria-pressed={status === value} onClick={() => change('status', value)}>{label}</GovButton>)}</div><div className="gov-toolbar">
             <MapFilters area={area} category={category} status={status} areas={[...new Set([...all.map(r => r.barangay).filter(Boolean), ...(area !== 'all' ? [area] : [])])].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}))} categories={[...new Set(all.map(r => r.category))].sort()} statuses={[...new Set(all.map(r => r.status))].sort()} onChange={change} onClear={() => setParams(p => { const n = new URLSearchParams(p); ['status','category','barangay','search'].forEach(k => n.delete(k)); return n; })} />

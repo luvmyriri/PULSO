@@ -13,6 +13,46 @@ from tests.test_government_workspace import context, draft, transition
 from utils.rate_limiter import SlidingWindowRateLimiter, auth_limiter, availability_check_limiter, report_submission_limiter
 
 
+def test_email_only_onboarding_and_claim_by_receipt_ticket(context):
+    from utils.rate_limiter import claim_limiter
+    claim_limiter.reset()
+    auth_limiter.reset()
+    client, sessions, tokens = context
+    captured = []
+    email = 'receipt-account@test.invalid'
+    password = 'FakeRegistrationPassword2026'
+    with patch('main.send_resident_confirmation', side_effect=lambda resident, code: captured.append(code) or {'email': True}):
+        response = client.post('/api/auth/register', json=dict(full_name='FAKE Receipt Account', email=email, password=password))
+        assert response.status_code == 200, response.text
+        replacement = client.post('/api/auth/register', json=dict(full_name='FAKE Other Name', email=email, password='FakeDifferentPassword2026'))
+        assert replacement.status_code == 409, replacement.text
+    assert len(captured) == 1
+    resident_id = response.json()['id']
+    ticket = 'PUL-2026-1234'
+    code = auth.generate_tracking_token()
+    with sessions() as db:
+        resident = db.get(models.Resident, resident_id)
+        assert not resident.is_verified and not resident.id_type and not resident.barangay_id
+        report = models.Report(ticket_id=ticket, category='Roads', description='FAKE road evidence',
+                               reporter_type='guest', status='pending', tracking_token_hash=auth.hash_tracking_token(code))
+        db.add(report)
+        db.commit()
+        report_id = report.id
+
+    assert client.post('/api/auth/verify-registration', json={'email': email, 'code': captured[0]}).status_code == 200
+    with patch('main.verify_recaptcha', return_value=True):
+        signed_in = client.post('/api/auth/login', data={'username': email, 'password': password, 'captcha_token': 'FAKE'})
+    assert signed_in.status_code == 200, signed_in.text
+    headers = {'Authorization': 'Bearer ' + signed_in.json()['access_token']}
+    assert client.post(f'/api/reports/{ticket}/claim', json={'tracking_token': 'WRONG'}, headers=headers).status_code == 403
+    linked = client.post(f'/api/reports/{ticket}/claim', json={'tracking_token': code}, headers=headers)
+    assert linked.status_code == 200 and linked.json()['report']['id'] == report_id, linked.text
+    assert client.post(f'/api/reports/{report_id}/claim', json={'tracking_token': code}, headers=headers).status_code == 200
+    assert client.post(f'/api/reports/{ticket}/claim', json={'tracking_token': code}, headers=tokens['resident2']).status_code == 409
+    own = client.get(f'/api/reports/user/{resident_id}', headers=headers).json()
+    assert any(report['ticket_id'] == ticket for report in own)
+
+
 def test_registration_confirmation_and_government_account_restriction(context):
     client, sessions, tokens = context
     auth_limiter.reset()
@@ -72,8 +112,13 @@ def test_verified_contact_cannot_be_duplicated_by_registration_or_profile(contex
     assert blocked_phone.status_code == 409, blocked_phone.text
 
 
-def test_resident_intake_enters_government_review_and_preserves_ownership(context):
+def test_resident_intake_enters_government_review_and_preserves_ownership(context, monkeypatch, tmp_path):
+    from tests.test_resident_government_integration import capture_metadata, simulated_capture
+
     client, sessions, tokens = context
+    uploads = tmp_path / 'reports'
+    uploads.mkdir()
+    monkeypatch.setattr('main.UPLOAD_DIR', str(uploads))
     report_submission_limiter.reset()
     with sessions() as db:
         db.execute(text("SELECT setval(pg_get_serial_sequence('reports', 'id'), (SELECT max(id) FROM reports), true)"))
@@ -81,7 +126,7 @@ def test_resident_intake_enters_government_review_and_preserves_ownership(contex
     with patch('system_settings.report_analysis', return_value={'analysis_status': 'disabled'}):
         submitted = client.post('/api/reports', headers=tokens['owner'], data=dict(category='Roads',
             description='FAKE newly reported pavement defect for integration', location_string='FAKE reviewed location',
-            location_barangay='FAKE Area one'))
+            location_barangay='FAKE Area one', location_metadata=capture_metadata()), files=simulated_capture())
     assert submitted.status_code == 201, submitted.text
     report = submitted.json()
     docket = client.get(f'/api/gov/reports/{report["id"]}/docket', headers=tokens['chief'])

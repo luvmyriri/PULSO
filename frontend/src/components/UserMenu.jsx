@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { User, LogOut, ChevronDown } from 'lucide-react';
 import UserAvatar from './UserAvatar';
 
@@ -61,11 +61,13 @@ export default function UserMenu({
     showTriggerName = false,
     showConfirmation = true,
     align = 'right',
+    side = 'bottom',
     triggerClassName = '',
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
     const [pendingSignOutItem, setPendingSignOutItem] = useState(null);
+    const [confirmationHost, setConfirmationHost] = useState(null);
     const [focusedIndex, setFocusedIndex] = useState(-1);
 
     const containerRef = useRef(null);
@@ -77,6 +79,9 @@ export default function UserMenu({
     const closeTimerRef = useRef(null);
 
     const location = useLocation();
+    const reduceMotion = useReducedMotion();
+    const confirmationTitle = useId();
+    const opensAbove = side === 'top';
 
     const initials = fallbackInitial || getInitials(name);
     const hasPhoto = Boolean(avatarUrl);
@@ -138,6 +143,7 @@ export default function UserMenu({
     const handleTriggerClick = () => {
         if (openTimerRef.current) clearTimeout(openTimerRef.current);
         if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+        if (opensAbove) setFocusedIndex(isOpen ? -1 : 0);
         setIsOpen((prev) => !prev);
     };
 
@@ -146,11 +152,13 @@ export default function UserMenu({
 
     // Keyboard navigation
     const handleTriggerKeyDown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || (opensAbove && e.key === 'ArrowUp')) {
             e.preventDefault();
             setIsOpen(true);
-            setFocusedIndex(0);
-        } else if (e.key === 'Escape') {
+            setFocusedIndex(e.key === 'ArrowUp' ? actionableItems.length - 1 : 0);
+        } else if (e.key === 'Escape' && isOpen) {
+            e.preventDefault();
+            e.stopPropagation();
             setIsOpen(false);
         }
     };
@@ -158,6 +166,7 @@ export default function UserMenu({
     const handleMenuKeyDown = (e) => {
         if (e.key === 'Escape') {
             e.preventDefault();
+            e.stopPropagation();
             setIsOpen(false);
             triggerRef.current?.focus();
         } else if (e.key === 'ArrowDown') {
@@ -168,6 +177,7 @@ export default function UserMenu({
             setFocusedIndex((prev) => (prev - 1 + actionableItems.length) % actionableItems.length);
         } else if (e.key === 'Tab') {
             setIsOpen(false);
+            if (opensAbove) triggerRef.current?.focus();
         }
     };
 
@@ -182,6 +192,7 @@ export default function UserMenu({
         if (item.danger || item.isSignOut) {
             if (showConfirmation) {
                 setPendingSignOutItem(item);
+                setConfirmationHost(containerRef.current?.closest('dialog') ?? document.body);
                 setIsConfirmingSignOut(true);
                 setIsOpen(false);
                 return;
@@ -198,12 +209,32 @@ export default function UserMenu({
         }
     };
 
+    function dismissSignOut() {
+        setIsConfirmingSignOut(false);
+        triggerRef.current?.focus();
+    }
+
+    function handleConfirmationKeyDown(event) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            dismissSignOut();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const [first, last] = event.currentTarget.querySelectorAll('button');
+        if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+        }
+    }
+
     return (
         <div
             ref={containerRef}
             className="relative shrink-0"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
+            onMouseEnter={opensAbove ? undefined : handleMouseEnter}
+            onMouseLeave={opensAbove ? undefined : handleMouseLeave}
         >
             {/* User Avatar Trigger Button */}
             <button
@@ -252,7 +283,7 @@ export default function UserMenu({
 
                 {showTriggerName && (
                     <>
-                        <div className="hidden xl:flex flex-col text-left leading-tight min-w-0">
+                        <div className="user-menu-trigger-text hidden xl:flex flex-col text-left leading-tight min-w-0">
                             <span
                                 className="font-heading font-bold text-xs text-slate-800 dark:text-white group-hover:text-[#ff6b00] transition-colors truncate max-w-[140px] 2xl:max-w-[200px]"
                                 title={name}
@@ -269,7 +300,8 @@ export default function UserMenu({
                         <ChevronDown
                             size={13}
                             className={`text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 transition-transform duration-200 shrink-0 hidden sm:block ${
-                                isOpen ? 'rotate-180 text-[#ff6b00]' : ''
+                                isOpen !== opensAbove ? 'rotate-180' : ''
+                            } ${isOpen ? 'text-[#ff6b00]' : ''
                             }`}
                         />
                     </>
@@ -283,12 +315,12 @@ export default function UserMenu({
                         ref={menuRef}
                         role="menu"
                         aria-label="User navigation"
-                        initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                        initial={reduceMotion ? false : { opacity: 0, y: 6, scale: opensAbove ? .985 : .96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                        transition={{ duration: 0.14 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, y: 6, scale: opensAbove ? .985 : .96 }}
+                        transition={{ duration: reduceMotion ? 0 : opensAbove ? .18 : .14 }}
                         onKeyDown={handleMenuKeyDown}
-                        className={`absolute top-full mt-1.5 ${
+                        className={`absolute ${opensAbove ? 'bottom-full mb-2 origin-bottom-left' : 'top-full mt-1.5'} ${
                             align === 'right' ? 'right-0' : 'left-0'
                         } w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-2 z-[100] text-slate-900 dark:text-white ring-1 ring-black/5 select-none`}
                     >
@@ -378,16 +410,18 @@ export default function UserMenu({
                         {isConfirmingSignOut && (
                             <div
                                 className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-                                onClick={() => setIsConfirmingSignOut(false)}
+                                onClick={dismissSignOut}
                             >
                                 <motion.div
-                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
                                     animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.95 }}
+                                    exit={reduceMotion ? undefined : { opacity: 0, scale: 0.95 }}
+                                    transition={reduceMotion ? { duration: 0 } : undefined}
                                     role="alertdialog"
                                     aria-modal="true"
-                                    aria-labelledby="logout-confirm-title"
+                                    aria-labelledby={confirmationTitle}
                                     onClick={(e) => e.stopPropagation()}
+                                    onKeyDown={handleConfirmationKeyDown}
                                     className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 text-center select-none"
                                 >
                                     <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center text-red-600 dark:text-red-400 mx-auto">
@@ -395,7 +429,7 @@ export default function UserMenu({
                                     </div>
                                     <div>
                                         <h3
-                                            id="logout-confirm-title"
+                                            id={confirmationTitle}
                                             className="text-base font-bold text-slate-900 dark:text-white"
                                         >
                                             Are you sure you want to sign out?
@@ -404,7 +438,8 @@ export default function UserMenu({
                                     <div className="flex gap-2.5 pt-2">
                                         <button
                                             type="button"
-                                            onClick={() => setIsConfirmingSignOut(false)}
+                                            autoFocus
+                                            onClick={dismissSignOut}
                                             className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer min-h-[44px]"
                                         >
                                             Cancel
@@ -421,7 +456,7 @@ export default function UserMenu({
                             </div>
                         )}
                     </AnimatePresence>,
-                    document.body
+                    confirmationHost ?? document.body
                 )}
         </div>
     );

@@ -20,11 +20,11 @@ from sqlalchemy.engine import make_url
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "backend" / "schema" / "baseline_c455ca49f6d5.sql"
 BASELINE_INVENTORY = ROOT / "backend" / "schema" / "baseline_c455ca49f6d5.inventory.json"
-HEAD_INVENTORY = ROOT / "backend" / "schema" / "head_31c5d6e7f8a9.inventory.json"
-PREVIOUS_INVENTORY = ROOT / "backend" / "schema" / "head_30b4c5d6e7f8.inventory.json"
+HEAD_INVENTORY = ROOT / "backend" / "schema" / "head_32d6e7f8a9b0.inventory.json"
+PREVIOUS_INVENTORY = ROOT / "backend" / "schema" / "head_31c5d6e7f8a9.inventory.json"
 BASELINE_REVISION = "c455ca49f6d5"
-HEAD_REVISION = "31c5d6e7f8a9"
-PREVIOUS_REVISION = "30b4c5d6e7f8"
+HEAD_REVISION = "32d6e7f8a9b0"
+PREVIOUS_REVISION = "31c5d6e7f8a9"
 
 
 def connection_kwargs(database: str | None = None) -> dict:
@@ -299,6 +299,9 @@ def command_check_existing(*, require_head: bool = False) -> None:
         state = "head"
     elif revision == PREVIOUS_REVISION:
         expected = load_inventory(PREVIOUS_INVENTORY)
+        state = "previous"
+    elif revision == "30b4c5d6e7f8":
+        expected = load_inventory(ROOT / "backend/schema/head_30b4c5d6e7f8.inventory.json")
         state = "previous"
     elif revision == "29a3b4c5d6e7":
         expected = load_inventory(ROOT / 'backend/schema/head_29a3b4c5d6e7.inventory.json')

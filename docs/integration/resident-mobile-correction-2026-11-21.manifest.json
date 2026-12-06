@@ -1,0 +1,200 @@
+{
+  "source_commit": "d7d4b899df832c3cbb801b0cecd1b3aef9d508b3",
+  "records": [
+    {
+      "path": "frontend/src/components/NearbyIssuesMapModal.jsx",
+      "source_sha256": "8c03741c728cf6f82461cc881dfb3769d6b6e6fb24f1088851654b3353a0c625",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/maps/resident/residentMapCategories.jsx",
+      "source_sha256": "1da2c9eb4b8b49acb271432f9a9e695424975d57926a9c30abbb6fb9d9a3e0de",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/maps/resident/residentMapMarkers.js",
+      "source_sha256": "2b7529a4b18a922215c6d4cf2a7dded0186bfbbb9c81214ed5ea348375b59b16",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/maps/resident/residentMapStyles.js",
+      "source_sha256": "2d68ef6115503792694222dd28fdf926fd7fcce1bece01fe593ca30ec614426b",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/maps/resident/residentMapUtils.js",
+      "source_sha256": "0b04d7ec9e61e1fe088a30c7510d943dfc1b8abf22ee4a241137bc0e7ae2aeee",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/ResidentDashboard.jsx",
+      "source_sha256": "329d2046fd8d7211b94f3f1af954e197d7f312859491b9a8b23dbcdf1514a5d7",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentAccountPage.jsx",
+      "source_sha256": "49d1d67d8255c22aa71080209758e86c8e411f2c3f2abe8d36445edc24a0b9e7",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentAvatar.jsx",
+      "source_sha256": "f77d0b3f8da0f8c149268f8618bfb08ffe2bb0a116a96de0c1a48da28e2cdeb6",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentHomePage.jsx",
+      "source_sha256": "a17902a7cffe5fe759dc0004e4579184efc83db03c361cf6c0223c55a74fbf90",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentMapPage.jsx",
+      "source_sha256": "f2c7a1a30153a61268bc76aa5673c91e2a308b52d10e5a23ca035543a3057a1e",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentModals.jsx",
+      "source_sha256": "e4336f799948082edb50c2b0a4f01240e5f6fd63317f33571887372b8cc42e04",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentNavigation.jsx",
+      "source_sha256": "73ff00ea4edd58154299213d1fd59cc2b7bbe086ba3548574be2e6211f54881f",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentReportsPage.jsx",
+      "source_sha256": "3d79f186b56ea5e43c19e14f4d375b5682aa5ce0bf9d566dd5d34580aa040e75",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentSettingsPage.jsx",
+      "source_sha256": "1bb85dca2b404bf6069ccf998a6cc01caccd73c789f560a3babc27f602c71449",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/ResidentUpdatesPage.jsx",
+      "source_sha256": "bb2c17e96be4c510d4791bba3da75332c6312a9ac0b1eeafef7d0fc9280cd7c4",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/RoadIcon.jsx",
+      "source_sha256": "a45373e4f28c2e8cbda262e7600557c4ed2f87abe1f4587ff6e79849ccbea8a5",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/residentConstants.jsx",
+      "source_sha256": "b12b573926cab96ed3422e29b7059a06b230fc0b9a66ffbca6664fec8d71d512",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/residentMapStyles.js",
+      "source_sha256": "f942e20bef89b077c5e51b028abd9ba514d94241a687239f59652d37d02ec882",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/pages/resident/residentUtils.js",
+      "source_sha256": "63222e82301d09b94c82e8e85d88440503c8b699810057587973aa994fd31612",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/ResidentDraftStatus.jsx",
+      "source_sha256": "fc1013753e5bb25c7edfb33662aec7d30567af1f755589ae1c52ce924ea2e64d",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/WizardCardFooter.jsx",
+      "source_sha256": "39fd7e627eaa78cbd65f6fc41b116d09795c9dd4e5d078b6f37f438471ae474a",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/src/components/maps/LocationAddressPanel.jsx",
+      "source_sha256": "4515ed011fc07a0df4c94d8d0b37ffdaea19f4b41d6676d3760e61313391fb79",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/tests/location-privacy.test.mjs",
+      "source_sha256": "ff61cf81b4a6973ad3b30cc8516fb33fc7042fb7914c056f1c4f6ab10b7fdfb4",
+      "disposition": "exact coworker source"
+    },
+    {
+      "path": "frontend/tests/location-privacy.browser.mjs",
+      "source_sha256": "296d7fb1836c605c42f9436f022854ec76b92627768608d55d827ab7971c3f46",
+      "disposition": "exact coworker source"
+    }
+  ],
+  "presentation_corrections": {
+    "routine_draft_notices": "Restore coworker suppression of normal save-state notices; retain errors and pending-submission recovery.",
+    "native_footer": "Restore coworker suppression of repetitive native intermediate footer text; retain final review.",
+    "native_location": "Restore coworker hiding of routine native editor and additionally hide the routine resync icon per user report; automatic capture and denied/invalid-location recovery stay available.",
+    "address_panel": "Restore coworker compact address panel; keep coordinates and provider-failure recovery in the location flow.",
+    "native_captcha": "Public-origin hosted challenge, strict origin/source/session message checks; real provider token still verified by unchanged backend."
+  },
+  "intentional_backend_preservation": "All backend runtime sources must match deployed 20261117 manifest before any activation.",
+  "previous_deployment": {
+    "source_commit": "634e24e2e59a6527625701a3dda1993a09e5295a",
+    "android_version": "2.4.39",
+    "version_code": 40
+  },
+  "release": {
+    "tag": "20261121-b434d86922-resident-correction-v1",
+    "sha256": "5078c41df5fae66734d01f8f1c132269b222dd7488a2301d747ba25f472e8045",
+    "manifest_sha256": "b434d869221ef01f44d5874d36b49e2f78283edee59f1af21d42f2741c19e93c",
+    "files": 1132,
+    "source_bytes": 66104467
+  },
+  "runtime_corrections": [
+    {
+      "path": "frontend/src/components/mobile/NativeCaptcha.jsx",
+      "sha256_lf": "cc0a2646b0d197cfc37d6a21aec7f3ff55244a7ff63d9fad43043428ceac6cf9"
+    },
+    {
+      "path": "frontend/src/pages/NativeSecurityCheckPage.jsx",
+      "sha256_lf": "0d82e9ca3a85d13b0d61d764a389eea0cd2b8da87074f44a663b0d29516b3e2d"
+    },
+    {
+      "path": "frontend/src/App.jsx",
+      "sha256_lf": "89ee354ee363abf5020ddbecbb4a2e89b9554b74b64237e08d1f0f7072ac1c89"
+    },
+    {
+      "path": "frontend/src/pages/Login.jsx",
+      "sha256_lf": "2bc101c3f33e4bd8ae0346982bf3fd3a2194d41f5e41e5aa652a85b2882be218"
+    },
+    {
+      "path": "frontend/src/components/report-wizard/Step2CameraLocation.jsx",
+      "sha256_lf": "5070088945e67be34970e4c113d4e0a29d7c5384e3a9409ba1335c64b05e49b0"
+    },
+    {
+      "path": "deploy/production/web.conf",
+      "sha256_lf": "b4f4644e1e35bb34a6c4f28c57f4bde49684ef8fd2ad004523ff6fed48b95862"
+    },
+    {
+      "path": "frontend/src/locales/en.json",
+      "sha256_lf": "df9d4123fb1522da24acb12ead88a07bc54c9d7a2945fc8f0d8cd08d2e2f705c"
+    },
+    {
+      "path": "frontend/src/locales/tl.json",
+      "sha256_lf": "fb60dddcb14a59a0a9b279834cd1e7f8b52c297dba0477d4ece2218e84b99b69"
+    }
+  ],
+  "validation": {
+    "client_checks_passed": 27,
+    "backend_captcha_checks_passed": 21,
+    "native_report_browser": "EN/TL; valid GPS, hidden routine resync/editor, denied-location recovery; 320 px and enlarged text",
+    "captcha_browser": "actual sign-in component, public iframe, strict source/origin/nonce, reset/failure; EN/TL 320 px",
+    "dashboard_browser": "settings/preferences/navigation and native report media passed in both themes",
+    "production_acceptance": "recorded separately in production release handoff after activation",
+    "physical_device_acceptance": false
+  },
+  "publication": {
+    "status": "deployed and scoped acceptance verified",
+    "android": {
+      "applicationId": "ph.gov.caloocan.pulso",
+      "versionCode": 41,
+      "versionName": "2.4.40",
+      "size": 51045208,
+      "sha256": "5e5f7e1bfbd2ea86cad58e8c35710881402d53fb770dd4e210eaeb62c6120874",
+      "publishedAt": "2026-11-21T07:53:33.747Z"
+    },
+    "physical_device_acceptance": false
+  }
+}

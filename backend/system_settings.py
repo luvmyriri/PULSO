@@ -175,7 +175,9 @@ def report_analysis(db,description,image_data=None,selected_categories=None):
     except Exception:
         result={};state='unavailable'
     if not isinstance(result,dict): result={};state='unavailable'
-    if result.get('analysis_status')=='manual_review': state='unavailable'
+    provider_state=result.get('analysis_status')
+    if state is None and (not result or (provider_state is not None and provider_state!='suggested')):
+        state='disabled' if provider_state=='disabled' else 'unavailable'
     if state:
         return normalize_analysis({},has_image=bool(image_data),provider_state=state,selected_categories=selected_categories or ())
     result=normalize_analysis(result,has_image=bool(image_data),provider_state='suggested',selected_categories=selected_categories or ())

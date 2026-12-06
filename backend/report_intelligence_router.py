@@ -16,6 +16,17 @@ import schemas
 router = APIRouter(prefix='/api/report-intelligence', tags=['Report intelligence'])
 
 
+@router.get('/nearby-public')
+def nearby_public(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
+                  categories: str = Query(max_length=500), db: Session = Depends(get_db)):
+    from report_screening import parse_selected_categories
+    from report_intelligence import validate_point
+    from intake_nearby import suggestions
+    validate_point(lat, lng)
+    return {'items': suggestions(db, lat, lng, parse_selected_categories(categories)),
+            'exhaustive': False, 'identity_verified': False, 'radius_m': 150}
+
+
 @router.get('/intake-receipt', response_model=schemas.ReportResponse)
 def intake_receipt(idempotency_key: str = Header(alias='Idempotency-Key'), db: Session = Depends(get_db), user=Depends(get_optional_current_user)):
     from report_intelligence import intake_scope_key, tracking_receipt

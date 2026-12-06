@@ -30,6 +30,7 @@ await build({
       export { default as Accuracy } from './components/report-wizard/LocationAccuracyBadge.jsx';
       export { default as Footer } from './components/report-wizard/WizardCardFooter.jsx';
       export { default as DraftStatus } from './components/report-wizard/ResidentDraftStatus.jsx';
+      export { default as ScreeningNotice } from './components/report-wizard/ReportScreeningNotice.jsx';
       export { ThemeProvider } from './contexts/ThemeContext.jsx';
     `,
     resolveDir: join(directory, '../src'),
@@ -44,7 +45,7 @@ globalThis.localStorage = { getItem: key => key === 'pulso_theme_mode' ? appeara
 globalThis.sessionStorage = { getItem: () => null };
 Capacitor.isNativePlatform = () => true;
 Capacitor.getPlatform = () => 'android';
-const { Track, Home, GuestReport, Accuracy, Footer, DraftStatus, ThemeProvider } = await import(pathToFileURL(output));
+const { Track, Home, GuestReport, Accuracy, Footer, DraftStatus, ScreeningNotice, ThemeProvider } = await import(pathToFileURL(output));
 const resources = {};
 for (const language of ['en', 'tl']) {
   resources[language] = JSON.parse(await readFile(join(directory, `../src/locales/${language}.json`), 'utf8'));
@@ -95,7 +96,7 @@ test('home uses the same header without duplicating language or theme controls',
   assert.equal((html.match(/Switch to dark theme/g) || []).length, 1);
   assert.match(html, /<button[^>]*class="native-home__track" aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /href="\/track"|<dialog/);
-  assert.match(html, /href="\/report\?source=guest"/);
+  assert.match(html, /<button[^>]*class="native-home__report" aria-haspopup="dialog"/);
   assert.match(html, /<header\b[^>]*>[\s\S]*href="\/login"[\s\S]*<\/header>/);
   assert.doesNotMatch(html, /href="\/register"/);
   assert.match(html, /native-bonifacio-monument.webp/);
@@ -135,12 +136,21 @@ test('GPS estimates always show their measured accuracy; manual/default points d
   assert.equal(render(Accuracy, '/', { location: { lat: 14.75, lng: 121.01 } }), '');
 });
 
-test('native report hides unsubmitted notices while keeping final review and recovery', () => {
+test('native report preserves unsent draft context, final review and recovery', () => {
   assert.doesNotMatch(render(Footer), /Your report has not been submitted yet/);
   assert.match(render(Footer, '/', { isSubmit: true }), /Review your details carefully/);
   assert.equal(render(DraftStatus, '/', { draft: { status: 'new' } }), '');
   assert.match(render(DraftStatus, '/', { draft: { status: 'new' }, pending: true, onRecover() {} }), /Recover previous submission/);
   assert.match(render(DraftStatus, '/', { draft: { status: 'save_error', flush() {} } }), /role="alert"/);
+});
+
+test('advisory notices are dismissible, server restrictions are not, ordinary suggestions stay quiet', () => {
+  const screening={version:'pulso-relogic-screening-v1',provider_state:'suggested',authenticity:'screen_suspected'};
+  assert.match(render(ScreeningNotice,'/',{analysis:{screening}}), /Dismiss/);
+  const blocked={...screening,outcome:'restricted_upload',submission_allowed:false,decision:{action:'refer_management',facility:{name:'SAMPLE Campus',management:'SAMPLE management'}}};
+  const html=render(ScreeningNotice,'/',{analysis:{screening:blocked}});
+  assert.match(html,/SAMPLE Campus/);assert.match(html,/role="alert"/);assert.doesNotMatch(html,/Dismiss|<button/);
+  assert.equal(render(ScreeningNotice,'/',{analysis:{screening:{...screening,authenticity:'not_assessed'}}}),'');
 });
 
 test('Filipino tracking and the dark theme retain the same controls and short copy', async () => {

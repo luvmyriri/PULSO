@@ -5,10 +5,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nextAndroidVersion, publishAndroidUpdate, applicationId } from '../scripts/android-release.mjs';
 import { updateState, publishedAndroidRelease } from '../src/utils/appUpdates.js';
-import { androidApiOrigin } from '../scripts/android-build-config.mjs';
+import { androidApiOrigin, androidPublicBuildValue } from '../scripts/android-build-config.mjs';
 
 const installed = { id: applicationId, build: '4', version: '2.4.3' };
 const release = { applicationId, versionCode: 5, versionName: '2.4.4', sha256: 'a'.repeat(64), size: 123 };
+
+test('public APK strips shell quoting from browser provider values', () => {
+  for (const value of ['sample-key', ' "sample-key" ', "'sample-key'"]) {
+    assert.equal(androidPublicBuildValue(value), 'sample-key');
+  }
+  assert.equal(androidPublicBuildValue(''), '');
+});
 
 test('public APK accepts an HTTPS origin and rejects local or insecure configuration', () => {
   assert.equal(androidApiOrigin('https://srv1857115.hstgr.cloud', true), 'https://srv1857115.hstgr.cloud');

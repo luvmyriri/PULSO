@@ -71,26 +71,6 @@ export default function ClaimReportModal({
 
   if (!isOpen) return null;
 
-  // Helper to parse numeric report ID from various formats (e.g. 42, "42", "RPT-42", "RPT-20260902-8F92E1B4")
-  const resolveReportId = (input) => {
-    const cleaned = input.trim();
-    // Direct integer
-    if (/^\d+$/.test(cleaned)) {
-      return parseInt(cleaned, 10);
-    }
-    // Prefixed integer (e.g. RPT-123 or PULSO-123)
-    const matchPrefixNum = cleaned.match(/^(?:RPT|PULSO)-?(\d+)$/i);
-    if (matchPrefixNum) {
-      return parseInt(matchPrefixNum[1], 10);
-    }
-    // If ticket is an alphanumeric code (e.g. RPT-20260902-8F92E1B4), extract digits or pass as integer if possible
-    const digitMatch = cleaned.match(/\d+/);
-    if (digitMatch) {
-      return parseInt(digitMatch[0], 10);
-    }
-    return 1; // Fallback to 1 for test endpoints if purely alphabetical
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!ticketInput.trim() || !tokenInput.trim()) {
@@ -103,11 +83,11 @@ export default function ClaimReportModal({
     setLiveFeedback(t('residentDashboard.claimModal.claiming', 'Linking Report...'));
 
     const authToken = token || localStorage.getItem('pulso_token');
-    const parsedId = resolveReportId(ticketInput);
+    const ticket = ticketInput.trim().toUpperCase();
     const cleanToken = tokenInput.trim().toUpperCase();
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/reports/${parsedId}/claim`, {
+      const response = await fetch(`${API_BASE_URL}/api/reports/${encodeURIComponent(ticket)}/claim`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -122,7 +102,7 @@ export default function ClaimReportModal({
       const data = await response.json();
 
       if (response.ok) {
-        const report = data.report || { ticket_id: ticketInput.trim().toUpperCase(), id: parsedId };
+        const report = data.report || { ticket_id: ticket };
         setSuccessData(report);
         setLiveFeedback(t('residentDashboard.claimModal.successTitle', 'Report Linked Successfully!'));
         if (onSuccess) {

@@ -1,21 +1,20 @@
 import React from 'react';
-import { AlertTriangle, CameraOff, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Building2, CameraOff, RefreshCw } from 'lucide-react';
 
 /**
  * CameraMessage
  * ─────────────────────────────────────────────────────────────────────────────
  * Centered stack with 1.5rem (space-y-6) between items, top to bottom:
- * 1. Large round warning icon (5rem circle with soft red tint & 1px red border, 32px icon).
- *    (or camera-off for permission/error).
- * 2. Small pill label "NOT AN INFRASTRUCTURE PHOTO" (11-12px bold, red tint, red text & border, uppercase).
- * 3. Heading "Cannot proceed with this photo" (20-22px bold, white, centered, max-w-[270px]).
- * 4. Short explanation (16px, soft gray-blue text-slate-300, max 3 lines):
- *    "This looks like a personal photo or selfie. Please take a clear photo of the public infrastructure issue instead."
- * 5. Full-width solid orange "Retake photo" / "Try again" button (52px tall, 16px semibold, dark navy text).
- * Optional gallery link under button if provided.
+ * 1. Large round warning icon (5rem circle with soft red/amber tint & 1px border, 32px icon).
+ * 2. Small pill label ("NOT AN INFRASTRUCTURE PHOTO" / "MANAGED FACILITY").
+ * 3. Heading.
+ * 4. Short explanation.
+ * 5. Full-width solid orange primary button + optional accessible secondary action.
  */
 export default function CameraMessage({
-    type = 'invalid', // 'invalid' | 'permission_denied' | 'error'
+    type = 'invalid', // 'invalid' | 'facility_referral' | 'permission_denied' | 'error'
+    badge,
+    title,
     reason,
     onPrimaryAction,
     primaryButtonText = 'Retake photo',
@@ -26,15 +25,21 @@ export default function CameraMessage({
 }) {
     const isPermission = type === 'permission_denied';
     const isError = type === 'error';
+    const isReferral = type === 'facility_referral';
 
     // Content defaults
     let icon = <AlertTriangle size={32} className={isDark ? "text-rose-400 shrink-0" : "text-rose-600 shrink-0"} strokeWidth={2.25} />;
-    let pillText = 'NOT AN INFRASTRUCTURE PHOTO';
-    let headingText = 'Cannot proceed with this photo';
+    let pillText = badge || 'NOT AN INFRASTRUCTURE PHOTO';
+    let headingText = title || 'Cannot proceed with this photo';
     let defaultExplanation = 'This looks like a personal photo or selfie. Please take a clear photo of the public infrastructure issue instead.';
     let buttonLabel = primaryButtonText || 'Retake photo';
 
-    if (isPermission) {
+    if (isReferral) {
+        icon = <Building2 size={32} className={isDark ? "text-amber-400 shrink-0" : "text-amber-600 shrink-0"} strokeWidth={2.25} />;
+        pillText = badge || 'MANAGED FACILITY';
+        headingText = title || 'Report to Facility Administration';
+        defaultExplanation = 'This concern appears to be inside a managed facility. Please contact its administration, or continue if it affects a public road or utility.';
+    } else if (isPermission) {
         icon = <CameraOff size={32} className={isDark ? "text-rose-400 shrink-0" : "text-rose-600 shrink-0"} strokeWidth={2.25} />;
         pillText = 'PERMISSION REQUIRED';
         headingText = 'Camera is turned off';
@@ -50,29 +55,28 @@ export default function CameraMessage({
 
     // Normalize personal photo or selfie explanations to the exact required copy
     let explanationText = reason || defaultExplanation;
-    if (explanationText.toLowerCase().includes('selfie') || explanationText.toLowerCase().includes('personal photo')) {
+    if (!isReferral && (explanationText.toLowerCase().includes('selfie') || explanationText.toLowerCase().includes('personal photo'))) {
         explanationText = 'This looks like a personal photo or selfie. Please take a clear photo of the public infrastructure issue instead.';
     }
+
+    const circleTheme = isReferral
+        ? (isDark ? 'bg-amber-500/15 border-amber-500/35 text-amber-400 shadow-lg' : 'bg-amber-50 border-amber-200 text-amber-600 shadow-sm')
+        : (isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-400 shadow-lg' : 'bg-rose-50 border-rose-200 text-rose-600 shadow-sm');
+    const pillTheme = isReferral
+        ? (isDark ? 'bg-amber-500/15 border-amber-500/35 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800')
+        : (isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700');
 
     return (
         <div
             className={`w-full max-w-md mx-auto my-auto flex flex-col items-center text-center px-[clamp(1rem,5vw,1.5rem)] py-6 space-y-6 select-none ${className}`}
         >
-            {/* 1. Large 5rem (80px) round warning/camera icon with soft red tint & 1px border */}
-            <div className={`w-20 h-20 min-w-[5rem] min-h-[5rem] rounded-full flex items-center justify-center shrink-0 border ${
-                isDark
-                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-400 shadow-lg'
-                    : 'bg-rose-50 border-rose-200 text-rose-600 shadow-sm'
-            }`}>
+            {/* 1. Large 5rem (80px) round warning/camera/facility icon */}
+            <div className={`w-20 h-20 min-w-[5rem] min-h-[5rem] rounded-full flex items-center justify-center shrink-0 border ${circleTheme}`}>
                 {icon}
             </div>
 
-            {/* 2. Pill label in all capital letters (11-12px bold, uppercase tracking-wider, red tint & border) */}
-            <div className={`inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider border ${
-                isDark
-                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
-                    : 'bg-rose-50 border-rose-200 text-rose-700'
-            }`}>
+            {/* 2. Pill label in all capital letters */}
+            <div className={`inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider border ${pillTheme}`}>
                 <span>{pillText}</span>
             </div>
 
@@ -109,13 +113,13 @@ export default function CameraMessage({
                     <span>{buttonLabel}</span>
                 </button>
 
-                {/* Secondary action link (e.g. choose photo from gallery) */}
+                {/* Secondary action link (e.g. choose photo from gallery or override referral) */}
                 {onSecondaryAction && secondaryButtonText && (
                     <button
                         type="button"
                         onClick={onSecondaryAction}
-                        className={`text-sm font-medium underline cursor-pointer py-1 ${
-                            isDark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                        className={`min-h-11 px-4 rounded-xl text-sm font-semibold underline underline-offset-4 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-500 ${
+                            isDark ? 'text-slate-200 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
                         }`}
                     >
                         {secondaryButtonText}

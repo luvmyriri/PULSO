@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 
 export const ThemeContext = createContext();
 
@@ -66,12 +67,16 @@ export function ThemeProvider({ children }) {
 
     // 2. Resolved Active Theme ('light' | 'dark')
     const [theme, setTheme] = useState(() => resolveTheme(themeMode));
+    const themeRequest = useRef(0);
+    const activeWave = useRef(null);
 
     const isDark = theme === 'dark';
 
     const updateStatusBarColor = useCallback((activeIsDark) => {
         if (typeof document === 'undefined') return;
-        const color = activeIsDark ? '#070a12' : '#f8f7f5';
+        const workspace = document.querySelector('.gov-experience');
+        const color = (workspace && getComputedStyle(workspace).getPropertyValue('--gov-chrome').trim())
+            || (activeIsDark ? '#070a12' : '#f8f7f5');
         let metaTheme = document.querySelector('meta[name="theme-color"]:not([media])');
         if (!metaTheme) {
             metaTheme = document.createElement('meta');
@@ -110,6 +115,8 @@ export function ThemeProvider({ children }) {
 
         const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
         const handleSystemChange = (e) => {
+            themeRequest.current += 1;
+            activeWave.current?.skipTransition();
             const nextTheme = e.matches ? 'dark' : 'light';
             const enableTransitions = disableTransitions();
             setTheme(nextTheme);
@@ -135,22 +142,58 @@ export function ThemeProvider({ children }) {
     /**
      * Switch theme mode ('light' | 'dark' | 'system').
      */
-    const changeTheme = useCallback((newMode) => {
+    const changeTheme = useCallback((newMode, trigger) => {
         const validMode = (newMode === 'light' || newMode === 'dark' || newMode === 'system') ? newMode : 'system';
         const resolved = resolveTheme(validMode);
-        const enableTransitions = disableTransitions();
+        const root = document.documentElement;
+        const request = ++themeRequest.current;
+        activeWave.current?.skipTransition();
 
-        setThemeModeState(validMode);
-        setTheme(resolved);
-        applyThemeToDom(resolved);
+        function commit() {
+            if (request !== themeRequest.current) return;
+            const enableTransitions = root.dataset.theme !== resolved ? disableTransitions() : null;
+            setThemeModeState(validMode);
+            setTheme(resolved);
+            applyThemeToDom(resolved);
+            try {
+                localStorage.setItem('pulso_theme_mode', validMode);
+                localStorage.setItem('pulso_theme', resolved);
+                localStorage.setItem('theme', resolved);
+            } catch { /* Storage is optional. */ }
+            enableTransitions?.();
+        }
 
-        try {
-            localStorage.setItem('pulso_theme_mode', validMode);
-            localStorage.setItem('pulso_theme', resolved);
-            localStorage.setItem('theme', resolved);
-        } catch (_) {}
+        const canReveal = trigger?.closest('.gov-experience')
+            && root.dataset.theme !== resolved
+            && !trigger.closest('dialog[open]')
+            && !window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches
+            && document.startViewTransition
+            && CSS.supports('selector(:active-view-transition-type(pulso-theme))');
+        if (!canReveal) {
+            commit();
+            return;
+        }
 
-        enableTransitions();
+        const bounds = trigger.getBoundingClientRect();
+        const x = bounds.left + bounds.width / 2;
+        const y = bounds.top + bounds.height / 2;
+        const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        root.style.setProperty('--theme-wave-x', `${x}px`);
+        root.style.setProperty('--theme-wave-y', `${y}px`);
+        root.style.setProperty('--theme-wave-radius', `${Math.ceil(radius)}px`);
+
+        const wave = document.startViewTransition({
+            update: () => flushSync(commit),
+            types: ['pulso-theme'],
+        });
+        activeWave.current = wave;
+        wave.finished.catch(() => {}).finally(() => {
+            if (activeWave.current !== wave) return;
+            activeWave.current = null;
+            root.style.removeProperty('--theme-wave-x');
+            root.style.removeProperty('--theme-wave-y');
+            root.style.removeProperty('--theme-wave-radius');
+        });
     }, [applyThemeToDom]);
 
     return (

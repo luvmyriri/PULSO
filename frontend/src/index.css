@@ -2,7 +2,6 @@
 @import "./components/modals/modal-dialogs.css";
 @import "./styles/sweetalert-civic.css";
 @import "./components/search-input.css";
-@import "./components/camera/camera-ui.css";
 
 /* ── SELF-HOSTED INTER VARIABLE FONT (Weights 400 to 700 / 100-900, Latin & Latin-Ext under 100KB, no CDN) ── */
 @font-face {
@@ -1086,3 +1085,54 @@ html.dark,
 
 
 
+
+/* PULSO captured-photo watermark */
+.pulso-camera-watermark {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  transition: none;
+  padding: .5rem clamp(.75rem, 3vw, 1.25rem);
+  pointer-events: none;
+  color: white;
+  font-size: clamp(.75rem, 3vw, .875rem);
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-shadow: -1px -1px 0 #151515, 1px -1px 0 #151515,
+    -1px 1px 0 #151515, 1px 1px 0 #151515, 0 1px 2px #000;
+}
+
+.pulso-camera-watermark__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .125rem .75rem;
+  margin-bottom: .25rem;
+}
+
+.pulso-camera-watermark__brand {
+  color: #ff8a3d;
+}
+
+.pulso-camera-watermark__address {
+  font-size: clamp(.75rem, 3.5vw, .9375rem);
+  font-weight: 750;
+}
+
+[data-camera-live-controls] svg {
+  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000);
+}
+
+@media (forced-colors: active) {
+  .pulso-camera-watermark {
+    color: CanvasText;
+    background: Canvas;
+    text-shadow: none;
+  }
+
+  .pulso-camera-watermark__brand {
+    color: inherit;
+  }
+}

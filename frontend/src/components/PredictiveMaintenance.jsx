@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { RefreshCw, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovSelect, GovTabs, GovState, GovTable, GovDetail, GovStatus, GovConfirm, formatDate } from './government/GovWorkspace';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
 import { API_BASE_URL } from '../utils/apiBase';
@@ -74,16 +74,20 @@ export default function PredictiveMaintenance() {
             window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
         } catch (cause) { setExportError(cause.message); }
     }
-    return <GovWorkspace title="Predictive maintenance" description="Find infrastructure that may need inspection, review its location and history, and plan the next job." actions={<>
+    const searchPanels = [
+        { id: 'predictive-queue', label: 'Maintenance queue' },
+        { id: 'predictive-model-availability', label: 'Data progress and model availability' },
+    ];
+    return <GovWorkspace className="gov-predictive-workspace" title="Predictive maintenance" description="Find infrastructure that may need inspection, review its location and history, and plan the next job." onRefresh={reload} refreshing={loading} searchPanels={searchPanels} actions={<>
         <GovSearch value={search} onChange={v => change('search', v)} placeholder="Search asset, ID or location" />
-        <div className="gov-page-actions__group"><ReportViewToggle label="Maintenance view" mode={display} tableTo={`?${tableParams}`} mapTo={`?${mapParams}`} /><GovSelect label="Barangay" value={barangay} onChange={v => change('barangay', v)} options={[{ value: 'all', label: 'All recorded areas' }, ...[...new Set(assets.map(a => a.barangay))].sort().map(b => ({ value: b, label: /^\d+$/.test(b) ? `Barangay ${b}` : b }))]} /><GovButton disabled={loading} onClick={reload}><RefreshCw size={15} /> Refresh</GovButton></div>
+        <div className="gov-page-actions__group"><ReportViewToggle label="Maintenance view" mode={display} tableTo={`?${tableParams}`} mapTo={`?${mapParams}`} /><GovSelect label="Barangay" value={barangay} onChange={v => change('barangay', v)} options={[{ value: 'all', label: 'All recorded areas' }, ...[...new Set(assets.map(a => a.barangay))].sort().map(b => ({ value: b, label: /^\d+$/.test(b) ? `Barangay ${b}` : b }))]} /></div>
     </>}>
         <GovState loading={loading && !data} error={error} onRetry={reload} />
         {!error && data && <>
             <GovTabs label="Maintenance queues" value={view} onChange={v => change('queue', v)} items={[{ value: 'review', label: 'Suggested reviews', count: assets.filter(needsReview).length }, { value: 'open', label: 'With open work', count: assets.filter(a => a.existing_work_order).length }, { value: 'all', label: 'All assets', count: assets.length }]} />
             <p className="gov-note">Start with assets showing poor condition, recent linked reports or gaps in inspection history. Review the evidence before requesting work. Updated {formatDate(data.as_of)}.</p>
             {!assets.length && <GovState empty title="Register infrastructure before calculating maintenance reviews">No infrastructure assets are available in your scope. <Link to="/gov/assets">Open Infrastructure</Link> to review the asset registry.</GovState>}
-            <div className={`gov-record-layout ${selected ? 'has-detail' : ''}`}>
+            <div id="predictive-queue" tabIndex={-1} className={`gov-record-layout ${selected ? 'has-detail' : ''}`}>
                 {display === 'map' ? <PredictiveHazardMap assets={rows} selected={selected} onSelect={select} /> : <GovTable label="Assets for maintenance review" rows={rows} rowKey={key} selected={selected?.asset_id} onSelect={select} columns={[
                     { key: 'asset_name', label: 'Asset', render: a => <>{a.asset_name}<small>{a.asset_id}</small></> },
                     { key: 'barangay', label: 'Location', render: a => <>{/^\d+$/.test(a.barangay) ? `Barangay ${a.barangay}` : a.barangay}<small>{a.category}</small></> },
@@ -112,7 +116,7 @@ export default function PredictiveMaintenance() {
                 </GovDetail>}
             </div>
         </>}
-        <details className="predictive-data-details">
+        <details id="predictive-model-availability" tabIndex={-1} className="predictive-data-details">
             <summary>Data progress and model availability</summary>
         <PredictiveTestingProgress />
         <section aria-label="Outcome-based maintenance model queue">

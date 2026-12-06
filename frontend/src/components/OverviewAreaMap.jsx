@@ -113,7 +113,7 @@ function MapPreview({ areas, shapes, activeKey, title, onSelect }) {
                     x={tile.x} y={tile.y} width={tile.size} height={tile.size}
                     onError={() => setFailed(previous => new Set([...previous, tile.key]))}/>)}
             </g>
-            <g className="gov-bi-area-map__shapes gov-bi-map__boundaries">{shapes.map(shape => {
+            <g className="gov-bi-map__boundaries">{shapes.map(shape => {
                 const canZoom = shape.key !== activeKey;
                 return <g key={shape.key} className={canZoom ? 'can-zoom' : 'is-selected'}
                     onClick={canZoom ? () => onSelect(shape.key) : undefined}>

@@ -8,7 +8,7 @@ from PIL import Image
 
 import main
 import models
-from tests.test_resident_government_integration import connected, submit
+from tests.test_resident_government_integration import capture_metadata, connected, simulated_capture, submit
 
 
 def attach_photo(client, directory, headers=None):
@@ -19,7 +19,56 @@ def attach_photo(client, directory, headers=None):
     exif[270] = "SAMPLE private camera metadata"
     path = directory / report["image_url"].rsplit("/", 1)[-1]
     Image.new("RGB", (100, 60), "navy").save(path, format="JPEG", exif=exif)
+    (directory.parent / 'report-originals' / f'{path.stem}.details.jpg').unlink()
     return report, path.read_bytes()
+
+
+def test_new_reports_require_camera_capture_and_store_watermarked_copy(connected, monkeypatch):
+    client, _, headers, directory = connected
+    fields = {'category': 'Roads', 'description': 'SAMPLE damaged public roadway with evidence.'}
+    assert client.post('/api/reports', data=fields).status_code == 422
+    gallery = submit(client, location_metadata=capture_metadata(photo_source='upload'))
+    assert gallery.status_code == 422 and 'PULSO camera' in gallery.json()['detail']
+    no_capture_time = submit(client, location_metadata=capture_metadata(photo_captured_at=None))
+    assert no_capture_time.status_code == 422
+
+    operation = {**headers['resident'], 'Idempotency-Key': '0b32f977-02b3-4528-b397-c538e15160db'}
+    capture = capture_metadata(photo_device_fix=dict(latitude=14.750010, longitude=121.051020,
+        measured_at='2025-12-31T23:59:45Z', accuracy_m=8))
+    lines_seen = []
+    draw_stamp = main.report_media.render_stamp
+
+    def record_stamp(frame, lines):
+        lines_seen.append(lines)
+        return draw_stamp(frame, lines)
+
+    monkeypatch.setattr(main.report_media, 'render_stamp', record_stamp)
+    result = submit(client, operation, location_metadata=capture)
+    assert result.status_code == 201, result.text
+    report = result.json()
+    retry = submit(client, operation, location_metadata=capture)
+    assert retry.status_code == 201 and retry.json()['id'] == report['id']
+    assert lines_seen == [
+        ('PULSO',),
+        ('PULSO', 'Jan 1, 2026, 8:00 AM PHT', 'Lat 14.750010 · Lng 121.051020'),
+    ]
+
+    filename = report['image_url'].rsplit('/', 1)[-1]
+    originals = directory.parent / 'report-originals'
+    detailed = originals / filename.replace('.jpg', '.details.jpg')
+    assert set(originals.iterdir()) == {originals / filename, detailed}
+    assert (originals / filename).read_bytes() == simulated_capture()['image'][1]
+    photo = client.get(f"/api/reports/{report['id']}/photo", headers=headers['resident'])
+    assert photo.status_code == 200 and photo.content == detailed.read_bytes()
+    assert photo.content != (directory / filename).read_bytes()
+    with Image.open(directory / filename) as stamped:
+        assert stamped.size == (320, 240)
+        lower_left = stamped.crop((0, 205, 160, 240))
+        assert any(red > 200 and green < 180 and blue < 120 for red, green, blue in lower_left.getdata())
+    with Image.open(BytesIO(photo.content)) as stamped:
+        assert stamped.size == (320, 240)
+        upper_right = stamped.crop((180, 205, 320, 225))
+        assert any(min(pixel) > 175 for pixel in upper_right.getdata())
 
 
 def test_public_thumbnail_checks_publication_before_rendering_and_after_withdrawal(connected):
@@ -78,6 +127,8 @@ def test_both_legacy_mounts_refuse_previous_thumbnail_cache_files(tmp_path):
     (tmp_path / "thumbnails" / "old.jpg").write_bytes(b"SAMPLE old cache")
     (tmp_path / "news").mkdir()
     (tmp_path / "news" / "public.jpg").write_bytes(b"SAMPLE public news")
+    (tmp_path / "report-originals").mkdir()
+    (tmp_path / "report-originals" / "frame.jpg").write_bytes(b"SAMPLE private original")
     app = FastAPI()
     for mount in ("/api/uploads", "/uploads"):
         app.mount(mount, main.PublicUploadFiles(directory=tmp_path))
@@ -85,6 +136,8 @@ def test_both_legacy_mounts_refuse_previous_thumbnail_cache_files(tmp_path):
     for mount in ("/api/uploads", "/uploads"):
         assert client.get(f"{mount}/thumbnails/old.jpg").status_code == 404
         assert client.head(f"{mount}/%74humbnails/old.jpg").status_code == 404
+        assert client.get(f"{mount}/report-originals/frame.jpg").status_code == 404
+        assert client.get(f"{mount}/report-originals/frame.details.jpg").status_code == 404
         assert client.get(f"{mount}/news/public.jpg").content == b"SAMPLE public news"
 
 

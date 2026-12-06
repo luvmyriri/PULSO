@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import NativeAppHeader, { NativeResidentAccountLink } from './NativeAppHeader';
-import NativeTrackSheet from './NativeTrackSheet';
 import NativeGuestReportSheet from './NativeGuestReportSheet';
+import NativeTrackSheet from './NativeTrackSheet';
 import NativeAppUpdateButton from './NativeAppUpdateButton';
 import './native-resident-theme.css';
 import './native-resident-landing.css';
@@ -47,6 +47,12 @@ export default function NativeResidentLanding({ residentSignedIn, trackingRoute 
     return () => observer.disconnect();
   }, []);
 
+  const reportLabel = <>
+    <Camera size={29} aria-hidden="true" />
+    <span>{t('nativeAndroid.home.report')}</span>
+    <ArrowRight size={24} aria-hidden="true" />
+  </>;
+
   return (
     <div ref={surface} className="native-resident-landing" data-native-resident-landing data-landing-theme={isDark ? 'dark' : 'light'}
       lang={i18n.resolvedLanguage === 'tl' ? 'tl' : 'en'}>
@@ -66,16 +72,12 @@ export default function NativeResidentLanding({ residentSignedIn, trackingRoute 
           <span className="native-home__signal" aria-hidden="true" />
           <p className="native-home__intro">{t('nativeAndroid.home.welcome')}</p>
           <nav aria-label={t('nativeAndroid.home.actions')} className="native-home__actions">
-            <Link to={residentSignedIn ? '/report' : '/report?source=guest'} className="native-home__report"
-              aria-haspopup={residentSignedIn ? undefined : 'dialog'} onClick={event => {
-                if (residentSignedIn) return;
-                event.preventDefault();
-                setGuestReportOpen(true);
-              }}>
-              <Camera size={29} aria-hidden="true" />
-              <span>{t('nativeAndroid.home.report')}</span>
-              <ArrowRight size={24} aria-hidden="true" />
-            </Link>
+            {residentSignedIn ? (
+              <Link to="/report" className="native-home__report">{reportLabel}</Link>
+            ) : (
+              <button type="button" className="native-home__report" aria-haspopup="dialog"
+                onClick={() => setGuestReportOpen(true)}>{reportLabel}</button>
+            )}
             <button type="button" className="native-home__track" aria-haspopup="dialog" onClick={() => setTrackingOpen(true)}>
               <Search size={17} aria-hidden="true" />
               <span>{t('nativeAndroid.home.track')}</span>

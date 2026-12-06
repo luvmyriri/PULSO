@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { GovWorkspace, GovButton, GovConfirm, GovSearch, GovSelect, GovState, GovTable, GovTabs, GovStatus, formatDate } from '../components/government/GovWorkspace';
 import AssetRecord from '../components/government/AssetRecord';
 import FieldSurveyDialog from '../components/government/FieldSurveyDialog';
@@ -42,7 +42,7 @@ export default function GovAssetsWorkspace() {
             setRegistering(false);setNotice(`Asset ${created.asset_id} registered.`);records.reload();change('asset',created.asset_id);
         }catch(cause){setError(cause.message);}finally{setBusy(false);}
     }
-    return <GovWorkspace title="Infrastructure" description="Registered assets, recorded condition and maintenance history." actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search asset, ID or barangay"/><div className="gov-page-actions__group"><GovButton onClick={records.reload} disabled={records.loading}><RefreshCw size={15}/> Refresh</GovButton>{fieldPermissions.data?.record&&<GovButton onClick={()=>setFieldRecording(true)}><Plus size={15} aria-hidden="true"/> Record field candidate</GovButton>}{permissions.data?.register&&<GovButton primary onClick={()=>{setError('');setRegistering(true);}}><Plus size={15}/> Register asset</GovButton>}</div></>}>
+    return <GovWorkspace title="Infrastructure" description="Registered assets, recorded condition and maintenance history." onRefresh={records.reload} refreshing={records.loading} actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search asset, ID or barangay"/>{(fieldPermissions.data?.record||permissions.data?.register)&&<div className="gov-page-actions__group">{fieldPermissions.data?.record&&<GovButton onClick={()=>setFieldRecording(true)}><Plus size={15} aria-hidden="true"/> Record field candidate</GovButton>}{permissions.data?.register&&<GovButton primary onClick={()=>{setError('');setRegistering(true);}}><Plus size={15}/> Register asset</GovButton>}</div>}</>}>
         <GovTabs label="Infrastructure categories" value={category} onChange={value=>change('category',value)} items={[{value:'all',label:'All assets'},...CATEGORIES.map(value=>({value,label:value}))]}/>
         <div className="gov-summary-line"><GovSelect label="Condition" value={condition} onChange={value=>change('condition',value)} options={CONDITIONS}/>{records.data&&<span><strong>{records.data.total}</strong> matching assets · Updated {formatDate(records.fetchedAt)}</span>}</div>
         {notice&&<p className="gov-note" role="status">{notice}</p>}

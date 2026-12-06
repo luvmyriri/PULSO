@@ -1,5 +1,4 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { GovAssistantContext } from './govAssistantContext';
 import { Link, useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -39,7 +38,7 @@ function recentHistory(messages) {
     return messages.slice(start).map(({ role, content }) => ({ role, content }));
 }
 
-function Conversation({ host, embedded }) {
+function Conversation({ enabled }) {
     const location = useLocation();
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState([]);
@@ -56,14 +55,11 @@ function Conversation({ host, embedded }) {
     const openRef = useRef(false);
     const busy = useRef(false);
     const previousPath = useRef(location.pathname);
-    const visible = embedded || open;
+    const visible = enabled && open;
 
     useEffect(() => {
         openRef.current = visible;
         if (visible) {
-            setUnread(false);
-        }
-        if (open && !embedded) {
             const dialog = panel.current;
             const media = window.matchMedia('(max-width:639px), (max-height:500px)');
             const show = () => {
@@ -76,7 +72,7 @@ function Conversation({ host, embedded }) {
             setUnread(false);
             return () => { media.removeEventListener('change', show); dialog.close(); };
         }
-    }, [open, embedded, visible, host, location.pathname]);
+    }, [visible, location.pathname]);
 
     useEffect(() => {
         if (previousPath.current !== location.pathname) {
@@ -87,7 +83,7 @@ function Conversation({ host, embedded }) {
 
     useEffect(() => {
         if (visible && log.current) log.current.scrollTop = log.current.scrollHeight;
-    }, [messages, pending, error, visible, host]);
+    }, [messages, pending, error, visible]);
 
     useEffect(() => () => request.current?.abort(), []);
 
@@ -97,11 +93,12 @@ function Conversation({ host, embedded }) {
             field.style.height = 'auto';
             field.style.height = `${Math.min(120, field.scrollHeight)}px`;
         }
-    }, [draft, visible, host]);
+    }, [draft, visible]);
 
     function close() {
+        panel.current?.close();
         setOpen(false);
-        launcher.current?.focus();
+        requestAnimationFrame(() => launcher.current?.focus());
     }
 
     async function send(retry = false) {
@@ -178,16 +175,16 @@ function Conversation({ host, embedded }) {
         input.current?.focus();
     }
 
-    const Surface = embedded ? 'section' : 'dialog';
-    const content = <div className="gov-assistant" data-open={visible} data-mode={embedded ? 'embedded' : 'floating'} data-has-messages={messages.length > 0}>
-        {visible && <Surface ref={panel} id="gov-assistant-panel" className="gov-assistant__panel" aria-labelledby="gov-assistant-title"
-            onCancel={event => { if (!embedded) { event.preventDefault(); close(); } }}
-            onKeyDown={event => { if (!embedded && event.key === 'Escape') { event.stopPropagation(); close(); } }}>
+    if (!enabled) return null;
+    return <div className="gov-assistant" data-open={visible} data-mode="floating" data-has-messages={messages.length > 0}>
+        {visible && <dialog ref={panel} id="gov-assistant-panel" className="gov-assistant__panel" aria-labelledby="gov-assistant-title"
+            onCancel={event => { event.preventDefault(); close(); }}
+            onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}>
             <header className="gov-assistant__header">
                 <AiBrandMark />
                 <div><h2 id="gov-assistant-title">PULSO assistant</h2></div>
                 <button type="button" onClick={newConversation} disabled={pending || !messages.length} aria-label="Start a new conversation" title="New conversation"><RotateCcw size={18} /></button>
-                {!embedded && <button type="button" onClick={close} aria-label="Minimize assistant" title="Minimize"><Minus size={20} /></button>}
+                <button type="button" onClick={close} aria-label="Minimize assistant" title="Minimize"><Minus size={20} /></button>
             </header>
             <div ref={log} className="gov-assistant__log" role="log" aria-label="Assistant conversation" aria-live="polite" aria-relevant="additions text" tabIndex={0}>
                 {!messages.length && <div className="gov-assistant__welcome">
@@ -215,14 +212,13 @@ function Conversation({ host, embedded }) {
             </form>
             {!messages.length && <div className="gov-assistant__starters">{STARTERS.map(([label, prompt]) => <button key={label} type="button" onClick={() => { setDraft(prompt); input.current?.focus(); }}>{label}</button>)}</div>}
             <p id="gov-assistant-hint" className="gov-assistant__hint">Gemini · Authorized records · Verify before acting.</p>
-        </Surface>}
-        {!embedded && <button ref={launcher} type="button" className="gov-assistant__launcher" data-idle={!open} onClick={() => { if (open) close(); else setOpen(true); }}
+        </dialog>}
+        <button ref={launcher} type="button" className="gov-assistant__launcher" data-idle={!open} onClick={() => { if (open) close(); else setOpen(true); }}
             aria-label={`${open ? 'Minimize' : 'Open'} PULSO assistant${unread ? ', new answer' : ''}`} aria-expanded={open} aria-controls={open ? 'gov-assistant-panel' : undefined} title="Ask PULSO assistant">
             {open ? <X size={24} aria-hidden="true" /> : <AiBrandMark />}
             {unread && <span className="gov-assistant__unread" aria-hidden="true" />}
-        </button>}
+        </button>
     </div>;
-    return embedded ? host && createPortal(content, host) : content;
 }
 
 export default function GovAssistant() {
@@ -234,9 +230,9 @@ export default function GovAssistant() {
         return () => window.removeEventListener('storage', update);
     }, []);
     const { host } = useContext(GovAssistantContext);
-    const embedded = location.pathname === '/gov/overview';
+    const enabled = location.pathname !== '/gov/overview' || Boolean(host);
     const user = getAuthUser();
     const token = getAuthToken();
     if (!location.pathname.startsWith('/gov/') || location.pathname === '/gov/activate' || !token || !GOV_ROLES.includes(user?.role)) return null;
-    return <div className="gov-experience"><Conversation key={`${user.id}:${token}`} host={host} embedded={embedded} /></div>;
+    return <div className="gov-experience"><Conversation key={`${user.id}:${token}`} enabled={enabled} /></div>;
 }

@@ -13,6 +13,7 @@ function isPrivateIpv4(host) {
 export function useMobileInstallLink(enabled = true) {
   const [wifiIp, setWifiIp] = useState('');
   const [release, setRelease] = useState(null);
+  const [releaseOrigin, setReleaseOrigin] = useState(null);
   const [downloadState, setDownloadState] = useState('idle');
   const [checkRevision, setCheckRevision] = useState(0);
   const hostname = typeof window === 'undefined' ? '' : window.location.hostname;
@@ -21,9 +22,11 @@ export function useMobileInstallLink(enabled = true) {
   const lanWebsiteUrl = import.meta.env.DEV && needsDiscovery && isPrivateIpv4(lanHost)
     ? `${typeof window === 'undefined' ? 'http:' : window.location.protocol}//${lanHost}:${typeof window === 'undefined' ? '5173' : window.location.port || '5173'}`
     : '';
-  const lanApkUrl = import.meta.env.DEV && release && isPrivateIpv4(lanHost) ? `http://${lanHost}:33159/api/mobile/app-updates/download` : '';
+  const metadataOrigin = import.meta.env.DEV && isPrivateIpv4(lanHost) ? `http://${lanHost}:33159` : API_BASE_URL;
+  const currentRelease = releaseOrigin === metadataOrigin ? release : null;
+  const lanApkUrl = import.meta.env.DEV && currentRelease && isPrivateIpv4(lanHost) ? `${metadataOrigin}/api/mobile/app-updates/download` : '';
   const isLanDownload = Boolean(lanApkUrl);
-  const apkUrl = lanApkUrl || (!import.meta.env.DEV && release && typeof window !== 'undefined' ? `${window.location.origin}/api/mobile/app-updates/download` : '');
+  const apkUrl = lanApkUrl || (!import.meta.env.DEV && currentRelease && typeof window !== 'undefined' ? `${window.location.origin}/api/mobile/app-updates/download` : '');
   const isLanWebsite = Boolean(!apkUrl && lanWebsiteUrl);
   const activeUrl = apkUrl || lanWebsiteUrl || (typeof window === 'undefined' ? 'https://pulso.caloocan.gov.ph' : window.location.origin);
 
@@ -54,18 +57,18 @@ export function useMobileInstallLink(enabled = true) {
     let active = true;
     setDownloadState('checking');
     const timer = setTimeout(() => controller.abort(), 10000);
-    fetch(`${API_BASE_URL}/api/mobile/app-updates/latest`, { signal: controller.signal, cache: 'no-store' })
+    fetch(`${metadataOrigin}/api/mobile/app-updates/latest`, { signal: controller.signal, cache: 'no-store' })
       .then(response => { if (!response.ok) throw new Error('APK unavailable'); return response.json(); })
       .then(data => {
         const candidate = publishedAndroidRelease(data);
         if (!candidate || candidate.versionCode < __PULSO_ANDROID_EXPECTED_CODE__) throw new Error('Current APK has not been published');
-        if (active) { setRelease(candidate); setDownloadState('available'); }
+        if (active) { setRelease(candidate); setReleaseOrigin(metadataOrigin); setDownloadState('available'); }
       })
       .catch(() => { if (active) { setRelease(null); setDownloadState('unavailable'); } })
       .finally(() => clearTimeout(timer));
     return () => { active = false; clearTimeout(timer); controller.abort(); };
-  }, [enabled, checkRevision]);
+  }, [enabled, checkRevision, metadataOrigin]);
 
-  return { activeUrl, apkUrl, needsDiscovery, wifiIp, setWifiIp, isLanDownload, isLanWebsite, release, downloadState,
+  return { activeUrl, apkUrl, needsDiscovery, wifiIp, setWifiIp, isLanDownload, isLanWebsite, release: currentRelease, downloadState,
     retryDownloadCheck: () => setCheckRevision(value => value + 1) };
 }

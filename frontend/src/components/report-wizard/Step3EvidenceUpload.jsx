@@ -1,4 +1,4 @@
-import { isReportPhotoRestricted } from '../../utils/reportScreening';
+import { isReportPhotoRestricted, selectedCategoriesForAnalysis } from '../../utils/reportScreening';
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -55,7 +55,7 @@ export default function Step3EvidenceUpload({
       formData.append('image', fileToScan, fileToScan.name || 'evidence.jpg');
       if (category) {
         formData.append('description', `Selected category: ${category}`);
-        formData.append('selected_categories', JSON.stringify([category]));
+        formData.append('selected_categories', JSON.stringify(selectedCategoriesForAnalysis(category)));
       }
 
       const token = getStoredToken();
@@ -555,7 +555,7 @@ export default function Step3EvidenceUpload({
         subtitle="Capture real-time field photo with GPS & timestamp watermark"
         metadata={{
           category,
-          categories: category ? [category] : [],
+          categories: selectedCategoriesForAnalysis(category),
           location: locationData,
           reportLocation: locationData,
           structuredAddress: locationData?.structuredAddress || null,

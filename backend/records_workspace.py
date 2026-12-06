@@ -55,10 +55,11 @@ def activity_query(db,user,model):
     return query
 
 
-def workspace_records(db,user,view='documents',page=1,search=''):
+def workspace_records(db,user,view='documents',page=1,search='',*,document=None):
     permissions=record_permissions(db,user)
     if view=='documents':
         query=documents_query(db,user)
+        if document is not None: query=query.filter(gm.SystemDocument.id==document)
         if search: query=query.filter(or_(gm.SystemDocument.file_name.ilike(f'%{search}%'),gm.SystemDocument.document_type.ilike(f'%{search}%')))
         total=query.count()
         rows=query.order_by(gm.SystemDocument.uploaded_at.desc(),gm.SystemDocument.id.desc()).offset((page-1)*15).limit(15).all()

@@ -12,7 +12,7 @@ import ReviewerAvailability from './government/ReviewerAvailability';
  * All redundant links (Today's Operations, Citizen Reports, Settings) are removed from the dropdown
  * and preserved in the primary left sidebar.
  */
-export default function GovUserDropdown({ currentUser }) {
+export default function GovUserDropdown({ currentUser, inSidebar = false }) {
     const navigate = useNavigate();
     const user = currentUser || getAuthUser() || {};
 
@@ -53,7 +53,7 @@ export default function GovUserDropdown({ currentUser }) {
     ];
 
     return (<>
-        <ReviewerAvailability userId={user.id} />
+        {!inSidebar && <ReviewerAvailability userId={user.id} />}
         <UserMenu
             name={userName}
             avatarUrl={avatarUrl}
@@ -62,7 +62,9 @@ export default function GovUserDropdown({ currentUser }) {
             items={items}
             showTriggerName={true}
             showConfirmation={true}
-            align="right"
+            align={inSidebar ? 'left' : 'right'}
+            side={inSidebar ? 'top' : 'bottom'}
+            triggerClassName={inSidebar ? 'gov-sidebar-account__trigger' : ''}
         />
     </>);
 }

@@ -1,5 +1,9 @@
 # Developer synchronization — 13 November 2026
 
+Later source update: [government backend completion — 17 November 2026](government-backend-completion-2026-11-17.md)
+advances the source schema expectation to `32d6e7f8a9b0` and documents the local chat
+repair. The release/schema statements below describe the original 13 November snapshot.
+
 This handoff identifies the finalized source snapshot prepared for the team on
 `codex/integrate-resident-android-2026-11-12`. It retains both local government/backend
 history and resident/Android updates imported from `FinalIntegratedMarcPulso-deployment`

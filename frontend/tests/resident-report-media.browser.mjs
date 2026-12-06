@@ -18,7 +18,7 @@ try {
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.origin === base) {
+      if (url.origin === base && !url.pathname.startsWith('/api/')) {
         if (request.resourceType() === 'document') return route.fulfill({ status: 200, contentType: 'text/html', body: index });
         return route.continue();
       }
@@ -111,7 +111,7 @@ try {
     const photo=page.locator('img[src^="data:image/png;base64,"]');
     await photo.waitFor();
     await page.waitForFunction(() => document.querySelector('img[src^="data:image/png;base64,"]')?.naturalWidth === 80);
-    assert.equal(await page.evaluate(() => window.__mediaCalls.some(call => call.url.startsWith('http://192.168.0.199:33159/api/thumbnails?') && call.url.includes('qa-real.svg') && call.responseType === 'arraybuffer')), true);
+    assert.equal(await page.evaluate(() => window.__mediaCalls.some(call => new URL(call.url).pathname === '/api/thumbnails' && call.url.includes('qa-real.svg') && call.responseType === 'arraybuffer')), true);
     await page.getByText(language === 'en' ? 'Photo unavailable' : 'Hindi available ang larawan', {exact:true}).waitFor();
     const beforeRetry = await page.evaluate(() => window.__mediaCalls.length);
     await page.getByRole('button', {name: language === 'en' ? 'Retry photo' : 'Subukan muli', exact:true}).click();

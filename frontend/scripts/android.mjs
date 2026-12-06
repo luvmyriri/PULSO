@@ -4,7 +4,7 @@ import { homedir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { loadEnv } from 'vite';
 import { nextAndroidVersion, publishAndroidUpdate } from './android-release.mjs';
-import { androidApiOrigin, privateIpv4 } from './android-build-config.mjs';
+import { androidApiOrigin, androidPublicBuildValue, privateIpv4 } from './android-build-config.mjs';
 
 const mode = process.argv[2];
 const root = process.cwd();
@@ -61,7 +61,13 @@ if (publicBuild && ['PULSO_ANDROID_KEYSTORE', 'PULSO_ANDROID_STORE_PASSWORD', 'P
 env.PULSO_ANDROID_LAN = publicBuild || allowedHosts.has(url.hostname) ? '0' : '1';
 allowedHosts.add(url.hostname);
 env.VITE_API_BASE_URL = url.origin;
-if (publicBuild) env.VITE_RECAPTCHA_LOCAL_TEST = 'false';
+if (publicBuild) {
+  env.VITE_RECAPTCHA_LOCAL_TEST = 'false';
+  // Docker's --env-file preserves quotes that Compose removes from the same values.
+  for (const name of ['VITE_GOOGLE_MAPS_API_KEY', 'VITE_RECAPTCHA_SITE_KEY', 'VITE_GOOGLE_CLIENT_ID']) {
+    if (typeof env[name] === 'string') env[name] = androidPublicBuildValue(env[name]);
+  }
+}
 
 const debugXml = join(root, 'android/app/src/debug/res/xml');
 mkdirSync(debugXml, { recursive: true });

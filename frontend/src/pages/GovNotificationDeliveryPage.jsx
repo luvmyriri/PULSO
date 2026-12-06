@@ -1,6 +1,5 @@
 import { useRef,useState } from 'react';
 import { Link,useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
 import { GovWorkspace,GovButton,GovSelect,GovTable,GovState,GovStatus,GovConfirm,formatDate } from '../components/government/GovWorkspace';
 import { governmentRequest,useGovernmentData } from '../utils/governmentApi';
 
@@ -22,7 +21,7 @@ export default function GovNotificationDeliveryPage(){
         setBusy(true);setError('');
         try{const saved=await governmentRequest(`/api/gov/notification-deliveries/${selected.id}/retry`,{method:'POST',body:{expected_attempts:selected.attempts,reason:new FormData(form.current).get('reason')}});setSelected(null);setNotice(saved.message);records.reload();}catch(cause){setError(cause.message);}finally{setBusy(false);}
     }
-    return <GovWorkspace title="Notification delivery" parent={{label:'Updates',to:'/gov/announcements'}} description="Email queue outcomes for resident report and related city updates." actions={<><Link className="gov-button" to="/gov/announcements">Back to updates</Link><GovButton disabled={records.loading} onClick={records.reload}><RefreshCw size={15}/> Refresh</GovButton></>}>
+    return <GovWorkspace title="Notification delivery" parent={{label:'Updates',to:'/gov/announcements'}} description="Email queue outcomes for resident report and related city updates." onRefresh={records.reload} refreshing={records.loading} actions={<Link className="gov-button" to="/gov/announcements">Back to updates</Link>}>
         <div className="gov-summary-line"><GovSelect label="Email status" value={status} onChange={value=>setParams(value==='all'?{}:{status:value})} options={[{value:'all',label:'All outcomes'},...Object.entries(LABELS).map(([value,label])=>({value,label}))]}/>{records.data&&<span>Email service: {records.data.email_service==='configured'?'configured':'not configured'}</span>}</div>
         <p className="gov-note">Only residents who choose email receive these notices. Acceptance by the email service does not confirm mailbox delivery. Unknown outcomes are held for review to avoid duplicate messages.</p>
         {notice&&<p role="status">{notice}</p>}<GovState loading={records.loading&&!records.data} error={records.error} onRetry={records.reload}/>

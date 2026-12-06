@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
     ClipboardList, Wrench, Building2, MapPin, BarChart2,
@@ -13,10 +13,12 @@ import {
 import { exportCitizenReportsToXLSX } from '../utils/xlsxExport';
 import ReportDocket from '../components/government/ReportDocket';
 import ReportSelectionActions from '../components/government/ReportSelectionActions';
-import { GovPageHeader } from '../components/government/GovWorkspace';
+import { GovHeaderRefresh, GovPageHeader } from '../components/government/GovWorkspace';
+import { useGovPersistentShell } from '../components/government/GovPersistentShell';
+import GovUserDropdown from '../components/GovUserDropdown';
 import ReportViewToggle from '../components/government/ReportViewToggle';
 import ReportPriority from '../components/government/ReportPriority';
-import { useGovernmentData } from '../utils/governmentApi';
+import { fetchReportsCached, getCachedReports, useGovernmentData } from '../utils/governmentApi';
 import Branding from '../components/Branding';
 import ThemeToggle from '../components/ThemeToggle';
 import GovSidebar from '../components/GovSidebar';
@@ -27,7 +29,6 @@ import './gov-reports-header.css';
 import { getAuthToken, getAuthUser } from '../utils/authSession';
 import { getCaloocanDistrict } from '../data/caloocanBoundaries';
 import { API_BASE_URL } from '../utils/apiBase';
-import { fetchReportPages } from '../utils/reportPages';
 import { 
     getStatusDescriptor, 
     getReportPlainTitle, 
@@ -59,6 +60,11 @@ const DISPATCH_PRIORITY_OPTIONS = [
 ];
 
 export default function GovReportsDashboard() {
+    const shell = useGovPersistentShell();
+    const inShell = Boolean(shell);
+    useLayoutEffect(() => {
+        shell?.resetSlots?.();
+    }, [shell]);
     const [searchParams, setSearchParams] = useSearchParams();
     const queryReportId = searchParams.get('reportId');
     const queryReportIds = searchParams.get('ids');
@@ -79,10 +85,87 @@ export default function GovReportsDashboard() {
         : overviewSelection === 'priority' && overviewPriority ? `Open reports graded ${overviewPriority === 'unassessed' ? 'not assessed' : overviewPriority}` : null;
 
 
+    const reportScopeParams = useMemo(() => {
+        const scope = new URLSearchParams();
+        if (queryReportIds !== null) scope.set('ids', queryReportIds);
+        if (queryAssetId !== null) scope.set('asset_id', queryAssetId);
+        if (overviewSelection !== null) scope.set('overview', overviewSelection);
+        if (overviewArea !== null) scope.set('area', overviewArea);
+        if (overviewPriority !== null) scope.set('priority', overviewPriority);
+        return scope;
+    }, [queryReportIds, queryAssetId, overviewSelection, overviewArea, overviewPriority]);
+    const scopeKey = reportScopeParams.toString();
+
+    const mapRawReports = useCallback((data) => data.filter(r => Number.isInteger(r.id)).map((r) => {
+        const rawBrgy = (r.barangay || r.location_barangay || '').toString().trim();
+        const brgyDigits = rawBrgy.replace(/\D/g, '');
+        const barangay = brgyDigits ? `Barangay ${brgyDigits}` : (rawBrgy || 'Not recorded');
+
+        const lat = parseFloat(r.location_lat);
+        const lng = parseFloat(r.location_lng);
+        const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lng);
+        const dist = hasCoordinates ? getCaloocanDistrict(lat, lng) : null;
+        const district = dist === 'south' ? 'South Caloocan' : dist === 'north' ? 'North Caloocan' : (r.district || 'Not recorded');
+
+        const rawUrg = (r.ai_urgency || '').toLowerCase();
+        const severity = rawUrg === 'critical' ? 'Critical' :
+                         rawUrg === 'high' ? 'High' :
+                         rawUrg === 'medium' || rawUrg === 'normal' ? 'Medium' :
+                         rawUrg === 'low' ? 'Low' : 'Not assessed';
+
+        const rawStatus = (r.status || '').toLowerCase().trim();
+        const status = ['verified', 'pending_approval'].includes(rawStatus) ? 'Verified' :
+                       rawStatus === 'approved_internal' ? 'Approved' :
+                       ['assigned', 'dispatched'].includes(rawStatus) ? 'Assigned' :
+                       rawStatus === 'in_progress' ? 'In Progress' :
+                       rawStatus === 'resolved' ? 'Resolved' :
+                       rawStatus === 'rejected' ? 'Rejected' :
+                       rawStatus === 'cancelled' ? 'Cancelled' :
+                       rawStatus === 'needs_information' ? 'Needs information' :
+                       rawStatus === 'unverified' ? 'Unverified' :
+                       rawStatus === 'pending' ? 'Received' : (r.status || 'Status unavailable');
+
+        const hasReporterName = Boolean(r.reporter_name && r.reporter_name.trim() && !r.is_anonymous);
+
+        return {
+            id: r.id,
+            ticket_id: r.ticket_id || 'Ticket unavailable',
+            issue: getReportPlainTitle(r),
+            barangay,
+            district,
+            severity,
+            status,
+            raw_status: rawStatus,
+            updated: r.updated_at ? new Date(r.updated_at).toLocaleString() : 'Time unavailable',
+            updated_at: r.updated_at || null,
+            report_type: r.ai_category || r.category || 'General',
+            reporter: {
+                name: hasReporterName ? r.reporter_name.trim() : (r.is_anonymous ? 'Anonymous Citizen' : 'Citizen Reporter'),
+                is_private: Boolean(r.is_anonymous),
+                contact_method: r.reporter_contact || 'Contact unavailable'
+            },
+            location: {
+                address: r.location_string || 'Address not recorded',
+                lat: hasCoordinates ? lat : null,
+                lng: hasCoordinates ? lng : null,
+                landmark: r.landmark || null
+            },
+            evidence: r.image_url ? [
+                r.image_url.startsWith('http') ? r.image_url : `${API_BASE_URL}${r.image_url}`
+            ] : [],
+            steps: buildReportWorkflowSteps(rawStatus, {
+                received: r.created_at ? new Date(r.created_at).toLocaleString() : undefined,
+            }),
+            activity: []
+        };
+    }), []);
+
+    const initialReportCache = useMemo(() => getCachedReports(scopeKey), [scopeKey]);
+
     // ── Narrow-layout navigation state ──
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
     // ── Reports & Selection state (Hidden initially until clicked) ──
-    const [reports, setReports] = useState([]);
+    const [reports, setReports] = useState(() => (initialReportCache ? mapRawReports(initialReportCache.data) : []));
     const [selectedReportId, setSelectedReportId] = useState(null);
     const [reviewQueue, setReviewQueue] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
@@ -90,7 +173,11 @@ export default function GovReportsDashboard() {
     const [selectedRowIds, setSelectedRowIds] = useState([]);
     const [quickAction, setQuickAction] = useState(null);
     const [isSyncing, setIsSyncing] = useState(false);
-    const [lastSynced, setLastSynced] = useState(null);
+    const [lastSynced, setLastSynced] = useState(() => (
+        initialReportCache?.fetchedAt
+            ? initialReportCache.fetchedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : null
+    ));
     const [reportLoadError, setReportLoadError] = useState('');
 
     // ── Filters & Search state ──
@@ -202,101 +289,48 @@ export default function GovReportsDashboard() {
         };
     }, [isMobileNavOpen]);
 
-    // ── Live API Fetch & Real-time Database Synchronization ──
-    const fetchLiveReports = useCallback(async () => {
+    // ── Live API Fetch & Cached Database Synchronization ──
+    const fetchLiveReports = useCallback(async (opts = {}) => {
+        const force = opts === true || Boolean(opts?.force);
         const token = getAuthToken();
         if (!token) {
             setReportLoadError('Staff session is unavailable. Sign in again to load reports.');
             return;
         }
-        setIsSyncing(true);
+        const cached = !force ? getCachedReports(scopeKey) : null;
+        if (cached) {
+            const cachedMapped = mapRawReports(cached.data);
+            setReports(cachedMapped);
+            setReportLoadError('');
+            setLastSynced(cached.fetchedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            if (queryReportId) {
+                const target = cachedMapped.find(m => m.id.toString() === queryReportId || m.ticket_id === queryReportId);
+                if (target) {
+                    setSelectedReportId(target.id);
+                    setSelectedRowIds([target.id]);
+                }
+            }
+            if (cached.isFresh) return;
+        } else {
+            setIsSyncing(true);
+        }
+
         try {
-            const scope = new URLSearchParams({ limit: '1000', t: String(Date.now()) });
-            if (queryReportIds !== null) scope.set('ids', queryReportIds);
-            if (queryAssetId !== null) scope.set('asset_id', queryAssetId);
-            if (overviewSelection !== null) scope.set('overview', overviewSelection);
-            if (overviewArea !== null) scope.set('area', overviewArea);
-            if (overviewPriority !== null) scope.set('priority', overviewPriority);
-            const data = await fetchReportPages({ baseUrl: API_BASE_URL, token, scope });
-            {
-                if (!Array.isArray(data)) throw new Error('Report response was invalid. Retry to check the current queue.');
-                {
-                    const mapped = data.filter(r => Number.isInteger(r.id)).map((r) => {
-                        const rawBrgy = (r.barangay || r.location_barangay || '').toString().trim();
-                        const brgyDigits = rawBrgy.replace(/\D/g, '');
-                        const barangay = brgyDigits ? `Barangay ${brgyDigits}` : (rawBrgy || 'Not recorded');
+            const scope = new URLSearchParams(reportScopeParams);
+            scope.set('limit', '1000');
+            const { data, fetchedAt } = await fetchReportsCached({ scopeKey, scope, force });
+            if (!Array.isArray(data)) throw new Error('Report response was invalid. Retry to check the current queue.');
+            const mapped = mapRawReports(data);
+            setReports(mapped);
+            setReportLoadError('');
+            setLastSynced((fetchedAt ?? new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
-                        const lat = parseFloat(r.location_lat);
-                        const lng = parseFloat(r.location_lng);
-                        const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lng);
-                        const dist = hasCoordinates ? getCaloocanDistrict(lat, lng) : null;
-                        const district = dist === 'south' ? 'South Caloocan' : dist === 'north' ? 'North Caloocan' : (r.district || 'Not recorded');
-
-                        const rawUrg = (r.ai_urgency || '').toLowerCase();
-                        const severity = rawUrg === 'critical' ? 'Critical' :
-                                         rawUrg === 'high' ? 'High' :
-                                         rawUrg === 'medium' || rawUrg === 'normal' ? 'Medium' :
-                                         rawUrg === 'low' ? 'Low' : 'Not assessed';
-
-                        const rawStatus = (r.status || '').toLowerCase().trim();
-                        const status = ['verified', 'pending_approval'].includes(rawStatus) ? 'Verified' :
-                                       rawStatus === 'approved_internal' ? 'Approved' :
-                                       ['assigned', 'dispatched'].includes(rawStatus) ? 'Assigned' :
-                                       rawStatus === 'in_progress' ? 'In Progress' :
-                                       rawStatus === 'resolved' ? 'Resolved' : 
-                                       rawStatus === 'rejected' ? 'Rejected' :
-                                       rawStatus === 'cancelled' ? 'Cancelled' :
-                                       rawStatus === 'needs_information' ? 'Needs information' :
-                                       rawStatus === 'unverified' ? 'Unverified' :
-                                       rawStatus === 'pending' ? 'Received' : (r.status || 'Status unavailable');
-
-                        const hasReporterName = Boolean(r.reporter_name && r.reporter_name.trim() && !r.is_anonymous);
-
-                        return {
-                            id: r.id,
-                            ticket_id: r.ticket_id || 'Ticket unavailable',
-                            issue: getReportPlainTitle(r),
-                            barangay,
-                            district,
-                            severity,
-                            status,
-                            raw_status: rawStatus,
-                            updated: r.updated_at ? new Date(r.updated_at).toLocaleString() : 'Time unavailable',
-                            updated_at: r.updated_at || null,
-                            report_type: r.ai_category || r.category || 'General',
-                            reporter: {
-                                name: hasReporterName ? r.reporter_name.trim() : (r.is_anonymous ? 'Anonymous Citizen' : 'Citizen Reporter'),
-                                is_private: Boolean(r.is_anonymous),
-                                contact_method: r.reporter_contact || 'Contact unavailable'
-                            },
-                            location: {
-                                address: r.location_string || 'Address not recorded',
-                                lat: hasCoordinates ? lat : null,
-                                lng: hasCoordinates ? lng : null,
-                                landmark: r.landmark || null
-                            },
-                            evidence: r.image_url ? [
-                                r.image_url.startsWith('http') ? r.image_url : `${API_BASE_URL}${r.image_url}`
-                            ] : [],
-                            steps: buildReportWorkflowSteps(rawStatus, {
-                                received: r.created_at ? new Date(r.created_at).toLocaleString() : undefined,
-                            }),
-                            activity: []
-                        };
-                    });
-                    setReports(mapped);
-                    setReportLoadError('');
-                    setLastSynced(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-                    
-                    // If deep-linked report is in dataset, keep it selected
-                    if (queryReportId) {
-                        const target = mapped.find(m => m.id.toString() === queryReportId || m.ticket_id === queryReportId);
-                        if (target) {
-                            setSelectedReportId(target.id);
-                            setSelectedRowIds([target.id]);
-                            return;
-                        }
-                    }
+            // If deep-linked report is in dataset, keep it selected
+            if (queryReportId) {
+                const target = mapped.find(m => m.id.toString() === queryReportId || m.ticket_id === queryReportId);
+                if (target) {
+                    setSelectedReportId(target.id);
+                    setSelectedRowIds([target.id]);
                 }
             }
         } catch (err) {
@@ -305,11 +339,15 @@ export default function GovReportsDashboard() {
         } finally {
             setIsSyncing(false);
         }
-    }, [queryReportIds, queryAssetId, queryReportId, overviewSelection, overviewArea, overviewPriority]);
+    }, [reportScopeParams, scopeKey, queryReportId, mapRawReports]);
 
     useEffect(() => {
-        fetchLiveReports();
-        const interval = setInterval(fetchLiveReports, 30000);
+        fetchLiveReports({ force: false });
+        const interval = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                fetchLiveReports({ force: true });
+            }
+        }, 30000);
         return () => clearInterval(interval);
     }, [fetchLiveReports]);
 
@@ -465,7 +503,7 @@ export default function GovReportsDashboard() {
     if (selectedReport?.id) mapViewParams.set('reportId',selectedReport.id);
     if (hasLocalFilters) { mapViewParams.set('ids',filteredReports.map(r => r.id).join(',')); mapViewParams.set('source','Reports list selection'); mapViewParams.delete('search'); }
     return (
-        <div className="flex h-screen w-screen overflow-hidden bg-[#f4f6fa] dark:bg-[#070a12] text-slate-900 dark:text-slate-100 font-sans antialiased gov-reports-page">
+        <div className={`flex h-screen ${inShell ? 'w-full' : 'w-screen'} overflow-hidden bg-[var(--gov-canvas)] text-[var(--gov-text)] font-sans antialiased gov-dashboard-surface gov-reports-page`}>
 
             {isMobileNavOpen && (
                 <div
@@ -477,52 +515,67 @@ export default function GovReportsDashboard() {
                 >
                     <div
                         aria-hidden="true"
-                        className="absolute inset-0 bg-slate-950/55"
+                        className="gov-reports-nav-backdrop absolute inset-0 bg-slate-950/55"
                         onClick={() => setIsMobileNavOpen(false)}
                     />
-                    <div ref={mobileNavRef} className="relative h-full w-60 max-w-[85vw] shadow-2xl">
+                    <div ref={mobileNavRef} className="gov-reports-nav-panel relative h-full w-60 max-w-[85vw] shadow-2xl">
                         <button
                             type="button"
                             aria-label="Close government navigation"
                             onClick={() => setIsMobileNavOpen(false)}
-                            className="absolute right-2 top-2 z-50 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#2563EB] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            className="absolute right-2 top-2 z-50 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--gov-rule)] bg-[var(--gov-surface)] text-[var(--gov-text)] shadow-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#2563EB]"
                         >
                             <X size={20} />
                         </button>
-                        <div className="absolute bottom-20 left-3 z-50">
-                            <ThemeToggle size={16} />
-                        </div>
-                        <GovSidebar currentUser={currentUser} responsive={false} />
+                        <GovSidebar currentUser={currentUser} responsive={false} footer={<GovUserDropdown currentUser={currentUser} inSidebar />} onTabChange={() => setIsMobileNavOpen(false)} />
                     </div>
                 </div>
             )}
 
             {/* ═══════════════════════════════════════════════════════════════════
-                1. LEFT SIDEBAR (Dark Navy, Orange Active Accents, Collapsible)
+                1. LEFT SIDEBAR (Shared GovSidebar)
             ══════════════════════════════════════════════════════════════════════ */}
-            {/* ═══════════════════════════════════════════════════════════════════
-                1. LEFT SIDEBAR (Shared GovSidebar: 7 Primary Items, PULSO Theme)
-            ══════════════════════════════════════════════════════════════════════ */}
-            <div className="hidden lg:block shrink-0">
-                <GovSidebar currentUser={currentUser} responsive={false} />
-            </div>
+            {!inShell && (
+                <div className="hidden lg:block shrink-0">
+                    <GovSidebar
+                        currentUser={currentUser}
+                        responsive={false}
+                        decoration={<div className="gov-sidebar-art gov-overview-sidebar-art" aria-hidden="true"><img src="/caloocan-skyline-illustration.png" alt="" width="238" height="80" /></div>}
+                        footer={<GovUserDropdown currentUser={currentUser} inSidebar />}
+                    />
+                </div>
+            )}
 
             {/* ═══════════════════════════════════════════════════════════════════
                 MAIN VIEWPORT (Top Bar + Filter Bar + Table + Right Detail Panel)
             ══════════════════════════════════════════════════════════════════════ */}
-            <div ref={mainContentRef} className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+            <div ref={mainContentRef} className="gov-reports-dashboard-body flex-1 flex flex-col h-full overflow-hidden min-w-0">
 
                 {/* ═════════════════════════════════════════════════════════════
                     2. TWO-TIER ADMIN HEADER
-                    Tier 1: Global App Bar (Search, Notifications, Theme, User)
-                    Tier 2: Page Header (Breadcrumb, Title, Subtitle, Actions)
+                    Tier 1: Global App Bar (Title, Global Search, Refresh, Account)
+                    Tier 2: Search & Page Actions Toolbar
                 ══════════════════════════════════════════════════════════════ */}
                 <div className="shrink-0 gov-reports-shared-header">
-                    <GovPageHeader title="Reports" description="Review, verify and assign incoming reports." user={currentUser} navigation={<button ref={mobileNavTriggerRef} type="button" className="gov-button gov-menu-trigger" aria-label="Open government navigation" aria-expanded={isMobileNavOpen} aria-controls="gov-mobile-navigation" onClick={()=>setIsMobileNavOpen(true)}><Menu size={20}/></button>}/>
+                    <GovPageHeader
+                        title="Reports"
+                        description="Review, verify and assign incoming reports."
+                        user={currentUser}
+                        accountInSidebar
+                        actions={
+                            <GovHeaderRefresh
+                                onClick={() => fetchLiveReports({ force: true })}
+                                loading={isSyncing}
+                                label={isSyncing ? 'Syncing live reports' : 'Refresh reports'}
+                                title={lastSynced ? `Last synced at ${lastSynced}` : 'Sync with live citizen database'}
+                            />
+                        }
+                        navigation={<button ref={mobileNavTriggerRef} type="button" className="gov-button gov-menu-trigger" aria-label="Open government navigation" aria-expanded={isMobileNavOpen} aria-controls="gov-mobile-navigation" onClick={()=>setIsMobileNavOpen(true)}><Menu size={20}/></button>}
+                    />
 
                     {/* ── TIER 2: SEARCH & PAGE ACTIONS TOOLBAR ── */}
                     <div className="gov-page-actions">
-                        {/* Left: Global Search Bar */}
+                        {/* Left: Queue Search Bar */}
                         <div className="gov-tier1-search relative w-full md:w-auto">
                             <SearchInput
                                 ref={searchInputRef}
@@ -535,7 +588,7 @@ export default function GovReportsDashboard() {
                             />
                         </div>
 
-                        {/* Right: Page Actions (Map/Table Toggle, All Districts, Sync) */}
+                        {/* Right: Page Actions (Map/Table Toggle, All Districts, Export) */}
                         <div className="gov-tier2-actions flex flex-wrap items-center gap-2 sm:gap-2.5">
                             {/* Segmented View Switcher: Map View ↔ Table View */}
                             <ReportViewToggle mode="table" tableTo={`/gov/reports?${searchParams}`} mapTo={`/gov/map?${mapViewParams}`} />
@@ -563,25 +616,12 @@ export default function GovReportsDashboard() {
                                 type="button"
                                 onClick={handleExportXLSX}
                                 disabled={filteredReports.length === 0 || isExporting}
-                                className="gov-control flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/80 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600 transition-all cursor-pointer disabled:opacity-40 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                                className="gov-control flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-40 min-h-[36px]"
                                 title={filteredReports.length ? `Export ${filteredReports.length} report(s) to Excel (.xlsx)` : "No reports to export"}
                                 aria-label="Export filtered citizen reports to Excel"
                             >
-                                <Download size={13} className="text-slate-500 dark:text-slate-400" />
+                                <Download size={13} aria-hidden="true" />
                                 <span className="hidden sm:inline">{isExporting ? 'Exporting…' : 'Export'}</span>
-                            </button>
-
-                            {/* On-demand Live Sync Button */}
-                            <button
-                                type="button"
-                                onClick={fetchLiveReports}
-                                disabled={isSyncing}
-                                className="gov-control flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 hover:border-orange-300 dark:hover:border-orange-500/40 transition-all cursor-pointer disabled:opacity-50 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
-                                title={lastSynced ? `Last synced at ${lastSynced}` : "Sync with live citizen database"}
-                                aria-label={isSyncing ? "Syncing live reports" : "Sync live citizen database"}
-                            >
-                                <RefreshCw size={13} className={isSyncing ? "animate-spin text-[#ff6b00]" : "text-slate-400"} />
-                                <span className="hidden sm:inline">{isSyncing ? "Syncing..." : "Sync"}</span>
                             </button>
                         </div>
                     </div>
@@ -590,7 +630,7 @@ export default function GovReportsDashboard() {
                 {/* ─────────────────────────────────────────────────────────────
                     3. FILTER BAR
                 ────────────────────────────────────────────────────────────── */}
-                <div className="min-h-14 shrink-0 bg-white dark:bg-[#090e1a] border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center text-xs font-medium relative z-30 overflow-visible">
+                <div className="gov-reports-filter-band min-h-14 shrink-0 border-b px-3 sm:px-6 flex items-center text-xs font-medium relative z-30 overflow-visible">
                     <div className="flex flex-wrap items-center gap-2.5 py-2 overflow-visible">
                         {(queryReportIds !== null || queryAssetId !== null || overviewSelection !== null) && <span className="inline-flex items-center gap-2 text-xs">Source: {overviewLabel || searchParams.get('source') || 'Linked records'}<button className="underline min-h-9" onClick={clearAllFilters}>Show all reports</button>{overviewSelection !== null && <Link className="underline min-h-9 inline-flex items-center" to="/gov/overview">Back to overview</Link>}</span>}
                         <OrangeSelect value={reviewQueue} onChange={setReviewQueue} size="sm" minWidth="140px" searchable={false} options={[{value:'all',label:'All review queues'},{value:'mine',label:'My review queue'},{value:'unassigned',label:'Needs routing'}]} />
@@ -706,7 +746,7 @@ export default function GovReportsDashboard() {
                         <div role="alert" className="w-full rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100">
                             <p>{reportLoadError}</p>
                             {lastSynced && <p className="mt-1">Showing the last loaded queue from {lastSynced}. It may be stale.</p>}
-                            <button type="button" onClick={fetchLiveReports} className="mt-2 rounded-lg border border-current px-3 py-2 font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-blue-600">Retry loading reports</button>
+                            <button type="button" onClick={() => fetchLiveReports({ force: true })} className="mt-2 rounded-lg border border-current px-3 py-2 font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-blue-600">Retry loading reports</button>
                         </div>
                     )}
                     {!reportLoadError && !isSyncing && reports.length === 0 && (
@@ -725,7 +765,7 @@ export default function GovReportsDashboard() {
                 <div className={`gov-reports-queue-layout flex-1 min-h-0 flex flex-col xl:flex-row overflow-y-auto xl:overflow-hidden p-3 sm:p-4 lg:p-6 gap-0 ${selectedReport ? 'has-selection' : ''}`}>
 
                     <div
-                        className="gov-surface reports-narrow-queue lg:hidden flex flex-col shrink-0 gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-[#090e1a] mb-3"
+                        className="gov-surface reports-narrow-queue lg:hidden flex flex-col shrink-0 gap-2 rounded-xl border border-[var(--gov-rule)] bg-[var(--gov-surface)] p-2 mb-3"
                         aria-label="Citizen reports"
                     >
                         {visibleReports.map((report) => {
@@ -753,7 +793,7 @@ export default function GovReportsDashboard() {
                     </div>
 
                     {/* ── LEFT: REPORTS TABLE ────────────────────────────────── */}
-                    <div className="gov-surface gov-reports-table-surface hidden lg:flex flex-1 flex-col bg-white dark:bg-[#090e1a] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
+                    <div className="gov-surface gov-reports-table-surface hidden lg:flex flex-1 flex-col bg-[var(--gov-surface)] rounded-2xl border border-[var(--gov-rule)] shadow-xs overflow-hidden min-w-0">
 
                         {/* Table Header & Rows Container */}
                         {selectedReport && <p className="reports-table-scroll-hint">Scroll horizontally if needed to view all report columns.</p>}
@@ -881,7 +921,7 @@ export default function GovReportsDashboard() {
                     </div>
 
                     {/* ── RIGHT: DETAIL PANEL (Simultaneous Aperture Reveal) ───────────────────── */}
-                    {selectedReport && <div className="reports-table-docket"><ReportDocket key={`${selectedReport.id}-${quickAction?.id===selectedReport.id?quickAction.key:0}`} initialAction={quickAction?.id===selectedReport.id?quickAction.action:''} selected={selectedReport} onClose={() => setSelectedReportId(null)} onChanged={() => { fetchLiveReports(); reviewOps.reload(); }} /></div>}
+                    {selectedReport && <div className="reports-table-docket"><ReportDocket key={`${selectedReport.id}-${quickAction?.id===selectedReport.id?quickAction.key:0}`} initialAction={quickAction?.id===selectedReport.id?quickAction.action:''} selected={selectedReport} onClose={() => setSelectedReportId(null)} onChanged={() => { fetchLiveReports({ force: true }); reviewOps.reload(); }} /></div>}
 
                 </div>
             </div>

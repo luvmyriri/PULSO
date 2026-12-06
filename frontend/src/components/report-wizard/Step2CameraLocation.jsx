@@ -1,10 +1,10 @@
 import ReportScreeningNotice from './ReportScreeningNotice';
-import { isReportPhotoRestricted, canAutoAdvancePhoto } from '../../utils/reportScreening';
+import { appendAnalysisLocation } from '../../utils/analysisLocation';
+import { isReportPhotoRestricted, canAutoAdvancePhoto, selectedCategoriesForAnalysis } from '../../utils/reportScreening';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Camera,
-  UploadCloud,
   MapPin,
   RotateCcw,
   CheckCircle2,
@@ -33,10 +33,8 @@ import { displayAddressFields, normalizeDisplayAddress, parseLegacyDisplayAddres
 import { API_BASE_URL } from '../../utils/apiBase';
 import { getStoredToken } from '../../utils/auth';
 import { isNativeAndroid } from '../../utils/appContext';
-import {hasReportLocation} from '../../utils/reportIntake';
-
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+import { hasReportLocation, isReportCameraPhoto } from '../../utils/reportIntake';
+import { acquireBestDeviceLocation, COARSE_GPS_ACCURACY_M } from '../../utils/bestLocationFix';
 
 export default function Step2CameraLocation({
   isMapLoaded,
@@ -51,20 +49,22 @@ export default function Step2CameraLocation({
   const { t } = useTranslation();
   const { theme } = useTheme();
 
-  const fileInputRef = useRef(null);
   const analysisRequest = useRef(null);
   useEffect(() => () => analysisRequest.current?.abort(), []);
   const addressRequest = useRef(0);
   const gpsRequest = useRef(0);
+  const gpsCancelRef = useRef(null);
   const shouldAutoAdvanceRef = useRef(false);
   useEffect(() => () => {
     addressRequest.current += 1;
     gpsRequest.current += 1;
+    gpsCancelRef.current?.();
+    gpsCancelRef.current = null;
   }, []);
 
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [geoError, setGeoError] = useState(null);
   const [editingLocation, setEditingLocation] = useState(false);
   const [photoError, setPhotoError] = useState(null);
@@ -92,7 +92,7 @@ export default function Step2CameraLocation({
   const hasCoordinates = Number.isFinite(locationData?.lat) && Number.isFinite(locationData?.lng);
   const native = isNativeAndroid();
   const isInsideJurisdiction = hasCoordinates && locationData?.isInCaloocan === true;
-  const hasPhoto = Boolean(evidenceData?.previewUrl);
+  const hasPhoto = Boolean(evidenceData?.previewUrl) && isReportCameraPhoto(evidenceData);
 
   // -------------------------------------------------------------------------
   // Geolocation & Reverse Geocoding
@@ -136,28 +136,58 @@ export default function Step2CameraLocation({
       return;
     }
 
+    gpsCancelRef.current?.();
+    gpsCancelRef.current = null;
+
     setIsLocating(true);
+    setIsRefining(true);
     setGeoError(null);
     const requestId = ++gpsRequest.current;
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    gpsCancelRef.current = acquireBestDeviceLocation({
+      geolocation: navigator.geolocation,
+      onFix: (position, meta) => {
         if (requestId !== gpsRequest.current) return;
         const { latitude, longitude, accuracy } = position.coords;
-        resolveAddressAndNotify(latitude, longitude, accuracy, '', position.timestamp ? new Date(position.timestamp).toISOString() : null);
+        resolveAddressAndNotify(
+          latitude,
+          longitude,
+          accuracy,
+          '',
+          position.timestamp ? new Date(position.timestamp).toISOString() : null,
+        );
         setIsLocating(false);
+        setIsRefining(Boolean(meta?.isRefining));
         setGeoError(null);
       },
-      (error) => {
+      onSettled: () => {
+        if (requestId !== gpsRequest.current) return;
+        setIsLocating(false);
+        setIsRefining(false);
+      },
+      onError: (error) => {
         if (requestId !== gpsRequest.current) return;
         console.warn('Geolocation capture failed:', error);
         setIsLocating(false);
-        const key = error.code === 1 ? 'gpsDenied' : error.code === 2 ? 'gpsUnavailable' : error.code === 3 ? 'gpsTimeout' : 'gpsError';
+        setIsRefining(false);
+        const key = error?.code === 1 ? 'gpsDenied' : error?.code === 2 ? 'gpsUnavailable' : error?.code === 3 ? 'gpsTimeout' : 'gpsError';
         setGeoError(t(`locationPrivacy.${key}`));
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
+    });
   }, [resolveAddressAndNotify, t]);
+
+  const handleManualLocationChange = useCallback((updater) => {
+    gpsCancelRef.current?.();
+    gpsCancelRef.current = null;
+    setIsLocating(false);
+    setIsRefining(false);
+    onLocationChange(updater);
+  }, [onLocationChange]);
+
+  const isCoarseDeviceLocation =
+    locationData?.source === 'device-gps' &&
+    Number.isFinite(locationData?.accuracy) &&
+    locationData.accuracy > COARSE_GPS_ACCURACY_M;
 
   useEffect(() => {
     if (!hasCoordinates) {
@@ -193,7 +223,7 @@ export default function Step2CameraLocation({
       if (lower.includes('street light') || lower.includes('streetlight') || lower.includes('lighting') || lower.includes('lamp') || (lower.includes('light') && !lower.includes('traffic'))) {
         mapped.add('Street Lighting');
       }
-      if (lower.includes('pipe') || lower.includes('leak') || lower.includes('waterline') || lower.includes('burst') || lower.includes('water')) {
+      if (lower.includes('pipe') || lower.includes('leak') || lower.includes('waterline') || lower.includes('burst') || (lower.includes('water') && !lower.includes('drain') && !lower.includes('flood'))) {
         mapped.add('Water Pipeline');
       }
       if (lower.includes('electric') || lower.includes('wire') || lower.includes('wiring') || lower.includes('cable')) {
@@ -260,9 +290,11 @@ export default function Step2CameraLocation({
       formData.append('image', file, file.name || 'evidence.jpg');
       if (category) {
         formData.append('description', `Selected category: ${category}`);
+          formData.append('selected_categories', JSON.stringify(selectedCategoriesForAnalysis(category)));
       }
 
       const token = getStoredToken();
+      appendAnalysisLocation(formData, locationData, evidenceData);
       const headers = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -285,6 +317,8 @@ export default function Step2CameraLocation({
             ...prev,
             isAiScanning: false,
             isInappropriate: true,
+            screening: data.screening,
+            analysisStatus: 'complete',
             rejectionReason: reason,
           }));
         } else if (isReportPhotoRestricted(data) && file.isSampleInfrastructure) {
@@ -325,7 +359,7 @@ export default function Step2CameraLocation({
   const handleCameraPhotoCaptured = (capturedFile, aiData) => {
     analysisRequest.current?.abort();
     setIsCameraModalOpen(false);
-    if (!capturedFile) return;
+    if (!capturedFile?.pulsoCapture?.capturedAt) return;
 
     if (evidenceData?.previewUrl) {
       URL.revokeObjectURL(evidenceData.previewUrl);
@@ -347,6 +381,8 @@ export default function Step2CameraLocation({
       fileSize: capturedFile.size || 0,
       mimeType: capturedFile.type || 'image/jpeg',
       isAiScanning: false,
+      analysisStatus: aiData?.analysisStatus || (aiData ? 'complete' : 'pending'),
+      analysis_status: aiData?.analysis_status || null,
       screening: aiData?.screening || null,
       aiCategorySuggestion: normalizeAiCategory(aiData?.category),
       aiConfidence: aiData?.confidence ? Math.round(aiData.confidence * 100) : null,
@@ -367,62 +403,7 @@ export default function Step2CameraLocation({
       reader.readAsDataURL(capturedFile);
     }
 
-    if (!aiData) triggerAIAnalysis(capturedFile);
-    if (!hasCoordinates) handleGeolocate(true);
-  };
-
-  const handleFileProcess = (file) => {
-    setPhotoError(null);
-    if (!file) return;
-
-    if (!ALLOWED_MIME_TYPES.includes(file.type.toLowerCase())) {
-      setPhotoError(t('reportWizard.step3Evidence.fileTypeError', 'Please upload JPEG, PNG, or WebP.'));
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      setPhotoError('File size exceeds 10MB limit.');
-      return;
-    }
-
-    if (evidenceData?.previewUrl) {
-      URL.revokeObjectURL(evidenceData.previewUrl);
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    shouldAutoAdvanceRef.current = true;
-    onEvidenceChange({
-      file,
-      capturedAt: null,
-      screening: null,
-      photoDeviceFix: null,
-      photoLocationRequest: null,
-      source: 'upload',
-      previewUrl,
-      previewDataUrl: file.isSampleInfrastructure ? '/sample-infrastructure-pothole.jpg' : null,
-      fileName: file.name,
-      fileSize: file.size,
-      mimeType: file.type,
-      isAiScanning: true,
-      aiCategorySuggestion: null,
-      aiConfidence: null,
-      autoDescription: '',
-      imageAnalysis: '',
-      isInappropriate: false,
-      rejectionReason: '',
-    });
-
-    if (!file.isSampleInfrastructure) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          onEvidenceChange(prev => ({ ...prev, previewDataUrl: reader.result }));
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    triggerAIAnalysis(file);
+    if (aiData == null) triggerAIAnalysis(capturedFile);
     if (!hasCoordinates) handleGeolocate(true);
   };
 
@@ -451,41 +432,6 @@ export default function Step2CameraLocation({
       rejectionReason: '',
     });
     setPhotoError(null);
-  };
-
-  const handleSimulateCapture = async () => {
-    try {
-      const response = await fetch('/sample-infrastructure-pothole.jpg');
-      if (response.ok) {
-        const blob = await response.blob();
-        const file = new File([blob], `sample_road_pothole_${Date.now()}.jpg`, { type: 'image/jpeg' });
-        file.isSampleInfrastructure = true;
-        handleFileProcess(file);
-        return;
-      }
-    } catch (e) {
-      console.warn('Could not load /sample-infrastructure-pothole.jpg, using fallback canvas:', e);
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 800;
-    canvas.height = 600;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(0, 0, 800, 600);
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(400, 340, 220, 110, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    canvas.toBlob((blob) => {
-      if (blob) {
-        const file = new File([blob], `sample_road_pothole_${Date.now()}.jpg`, { type: 'image/jpeg' });
-        file.isSampleInfrastructure = true;
-        handleFileProcess(file);
-      }
-    }, 'image/jpeg');
   };
 
   const formatFileSize = (bytes) => {
@@ -520,16 +466,6 @@ export default function Step2CameraLocation({
           {t('reportIntelligence.captureLocation')}
         </p>
       </div>
-
-      {/* Hidden File Input */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={ALLOWED_MIME_TYPES.join(',')}
-        onChange={(e) => e.target.files?.[0] && handleFileProcess(e.target.files[0])}
-        className="hidden"
-        aria-hidden="true"
-      />
 
       {/* â”€â”€ Main Vertical Stack (Exact match to Quick Report reference) â”€â”€ */}
       <div className="space-y-3.5">
@@ -575,7 +511,7 @@ export default function Step2CameraLocation({
                 )}
 
                 {/* Resync GPS Icon Button */}
-                <button
+                {!native && <button
                   type="button"
                   onClick={() => handleGeolocate(true)}
                   disabled={isLocating}
@@ -584,8 +520,21 @@ export default function Step2CameraLocation({
                   aria-label={t('locationPrivacy.resyncGps')}
                 >
                   <RotateCcw size={13} className={isLocating ? 'animate-spin text-[#ff6b00]' : ''} />
-                </button>
+                </button>}
               </LocationCoordinates></div>
+              {(isRefining || isCoarseDeviceLocation) && (
+                <div className="col-span-2 min-w-0 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                  {isRefining && (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                      <Loader2 size={12} className="animate-spin text-[#ff6b00]" />
+                      <span>{t('locationPrivacy.refiningGps')}</span>
+                    </span>
+                  )}
+                  {isCoarseDeviceLocation && !isRefining && (
+                    <span>{t('locationPrivacy.coarseAccuracyHint', { accuracy: Math.round(locationData.accuracy) })}</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -602,7 +551,7 @@ export default function Step2CameraLocation({
                 {t('reportWizard.step2CameraLocation.photoHeading')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-                {t('reportWizard.step2CameraLocation.photoHelp')}
+                {t('residentDraft.livePhotoRequired')}
               </p>
             </div>
 
@@ -618,18 +567,6 @@ export default function Step2CameraLocation({
               </button>
             </div>
 
-            {/* Links row: Sample photo for testing */}
-            {!isNativeAndroid() && (
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5">
-                <button
-                  type="button"
-                  onClick={handleSimulateCapture}
-                  className="hover:text-slate-700 dark:hover:text-slate-300 underline cursor-pointer"
-                >
-                  Use sample field photo (testing)
-                </button>
-              </div>
-            )}
           </div>
         ) : (
           /* Attached Photo Card */
@@ -651,7 +588,7 @@ export default function Step2CameraLocation({
                   {evidenceData.fileName || 'evidence_photo.jpg'}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {formatFileSize(evidenceData.fileSize)} Â· {evidenceData.mimeType || 'image/jpeg'}
+                  {formatFileSize(evidenceData.fileSize)} · {evidenceData.mimeType || 'image/jpeg'}
                 </p>
               </div>
             </div>
@@ -666,7 +603,7 @@ export default function Step2CameraLocation({
 
             {!evidenceData.isAiScanning && <ReportScreeningNotice analysis={evidenceData} />}
 
-            {photoError && (
+            {photoError && !isReportPhotoRestricted(evidenceData) && (
               <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
                 {photoError}
               </div>
@@ -701,11 +638,13 @@ export default function Step2CameraLocation({
         {!native && <button type="button" onClick={() => setEditingLocation(value => !value)}
           aria-expanded={editingLocation} aria-controls="report-location-editor"
           className="min-h-11 px-2 text-sm font-semibold text-orange-700 dark:text-orange-300 underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-blue-600">
-          {t('reportWizard.step2Location.changeLocation', 'Change location')}
+          {editingLocation
+            ? t('reportWizard.step2Location.hideMap', 'Hide map')
+            : t('reportWizard.step2Location.changeLocation', 'Change location')}
         </button>}
         {(editingLocation || (native && !isLocating && (!hasReportLocation(locationData) || !isInsideJurisdiction || geoError))) && <div id="report-location-editor">
           <Step2LocationMap isMapLoaded={isMapLoaded} locationData={locationData}
-            onLocationChange={onLocationChange} showFooter={false} />
+            onLocationChange={handleManualLocationChange} showFooter={false} />
         </div>}
       </div>
       <WizardCardFooter
@@ -725,13 +664,12 @@ export default function Step2CameraLocation({
         subtitle="Capture photo with auto-location watermark"
         metadata={{
           category,
-          categories: category ? [category] : [],
+          categories: selectedCategoriesForAnalysis(category),
           location: locationData,
           reportLocation: locationData,
           locationAddress: locationData?.address,
           user: null,
         }}
-        onPickFromGallery={isNativeAndroid() ? undefined : () => fileInputRef.current?.click()}
       />
     </div>
   );

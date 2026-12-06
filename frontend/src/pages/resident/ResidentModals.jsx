@@ -306,7 +306,7 @@ const ResidentModals = ({
     getIconForCategory, getMarkerSVG, getCategoryColor, mapFilter, setMapFilter,
     isAnalyzing, aiFeedback, setAiFeedback,
     reportToCancel, setReportToCancel, confirmCancelReport,
-    isSubmitConfirmOpen, setIsSubmitConfirmOpen, actuallySubmitReport,
+    actuallySubmitReport,
     setZoomedImage,
     photoPinIcons, getCachedIcon, theme, borderData,
     isLocating, locatingStep, requestDeviceLocation, isTrackingLocation, startDeviceLocationTracking, stopDeviceLocationTracking,
@@ -1651,57 +1651,6 @@ const ResidentModals = ({
                             </div>
                         </div>
                     )}
-                </motion.div>
-            </motion.div>
-        )}
-
-        {/* --- Submit Final Confirmation Modal --- */}
-        {isSubmitConfirmOpen && (
-            <motion.div
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[1000] bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
-                onClick={() => setIsSubmitConfirmOpen(false)}
-            >
-                <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-[40px] shadow-2xl p-10 sm:p-12 flex flex-col items-center text-center relative overflow-hidden"
-                >
-                    {/* Abstract design background */}
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/5 blur-3xl rounded-full" />
-
-                    <div className="w-24 h-24 rounded-[32px] bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-[0_20px_50px_rgba(249,115,22,0.3)] mb-8 rotate-3">
-                        <ShieldCheck size={48} className="text-white drop-shadow-lg" />
-                    </div>
-
-                    <div className="space-y-3 mb-8">
-                        <h3 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none">Ready to Submit?</h3>
-                        <p className="text-slate-600 dark:text-slate-400 text-base font-medium leading-relaxed px-2">
-                            Please ensure all details are <span className="text-slate-900 dark:text-white font-bold">accurate and real</span>. Generating false reports is a serious violation.
-                        </p>
-                        <div className="mt-6 p-4 bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 rounded-2xl">
-                            <p className="text-sm font-bold text-orange-700 dark:text-orange-400">
-                                ⚠️ If your report is found to be false or fake, your <span className="underline decoration-2">account may be restricted or suspended</span>.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col gap-3 w-full">
-                        <button
-                            onClick={actuallySubmitReport}
-                            className="group relative w-full py-4 sm:py-5 bg-orange-500 hover:bg-orange-600 text-white font-black rounded-2xl overflow-hidden active:scale-95 transition-all text-base uppercase tracking-widest shadow-xl shadow-orange-500/20"
-                        >
-                            <span className="relative z-10">Finalize & Submit</span>
-                        </button>
-                        <button
-                            onClick={() => setIsSubmitConfirmOpen(false)}
-                            className="w-full py-3 text-slate-500 hover:text-slate-900 dark:hover:text-white font-black text-xs uppercase tracking-[0.2em] transition-colors"
-                        >
-                            Never mind, let me double check
-                        </button>
-                    </div>
                 </motion.div>
             </motion.div>
         )}

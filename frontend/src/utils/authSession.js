@@ -109,6 +109,9 @@ export const clearAuthSession = () => {
         localStorage.removeItem('pulso_user');
         localStorage.removeItem('user');
         cleanStaleAvatarStorage();
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('pulso:auth-cleared'));
+        }
     } catch (e) {
         console.error('Error clearing auth session:', e);
     }

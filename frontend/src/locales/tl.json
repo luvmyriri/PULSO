@@ -1,5 +1,70 @@
 {
   "translation": {
+    "onboarding": {
+      "createTitle": "Gumawa ng account",
+      "createIntro": "Ipunin ang iyong mga ulat at tingnan ang mga update sa Aking Mga Ulat. Puwede ka ring mag-ulat bilang bisita.",
+      "confirmTitle": "Kumpirmahin ang iyong email",
+      "confirmIntro": "Ilagay ang anim na digit na code para sa {{email}}. Kung wala ka pang natatanggap, puwede kang humiling ng bago.",
+      "confirmedTitle": "Nakumpirma ang account",
+      "confirmedIntro": "Mag-sign in para buksan ang Aking Mga Ulat.",
+      "name": "Buong pangalan",
+      "email": "Email address",
+      "password": "Password",
+      "passwordHint": "Gumamit ng hindi bababa sa 8 karakter.",
+      "code": "Code sa pagkumpirma",
+      "confirmAction": "Kumpirmahin ang email",
+      "resend": "Humiling ng bagong code",
+      "resendWait": "Puwede kang humiling ng bagong code pagkalipas ng isang minuto",
+      "changeEmail": "Gumamit ng ibang email address",
+      "signIn": "Mag-sign in",
+      "reportAsGuest": "Mag-ulat bilang bisita",
+      "working": "Sandali lang…",
+      "nameRequired": "Ilagay ang iyong buong pangalan.",
+      "passwordTooLong": "Pumili ng mas maikling password.",
+      "deliveryFailed": "Hindi naipadala ang code. Humiling ulit kapag puwede nang pindutin ang button.",
+      "codeRequested": "Humiling na ng bagong code. Tingnan ang iyong email.",
+      "codeInvalid": "Mali o nag-expire na ang code. Gamitin ang pinakabagong code o humiling ng bago.",
+      "accountExists": "May account na para sa email na ito. Mag-sign in o gumamit ng ibang email address.",
+      "tryLater": "Masyadong maraming kahilingan. Maghintay ng isang minuto at subukan ulit.",
+      "invalidDetails": "Suriin ang email address at password, pagkatapos ay subukan ulit.",
+      "requestFailed": "Nagkaproblema. Subukan ulit maya-maya.",
+      "offline": "Wala kang koneksyon. Kumonekta ulit para magpatuloy.",
+      "receiptTitle": "I-save ang ulat sa Aking Mga Ulat",
+      "receiptIntro": "Gumawa ng account o mag-sign in para kumpirmahin ang pagdagdag. Masusubaybayan mo pa rin ito gamit ang code sa resibo.",
+      "residentAccount": "Account ng residente",
+      "accountConfirmed": "Nakumpirma ang account"
+    },
+    "intakeGuidance": {
+    "dismiss": "Isara",
+    "retake_private": "Loob ng bahay ang nasa larawan at walang makitang problema sa pampublikong imprastraktura. Kumuha ulit ng larawang nagpapakita ng problema o epekto nito sa pampublikong lugar.",
+    "retake_dark": "Masyadong madilim ang larawan para makita ang problema. Kumuha ulit na may sapat na ilaw.",
+    "retake_unclear": "Masyadong madilim o malabo ang larawan para makita ang problema sa imprastraktura. Kumuha ulit na may sapat na ilaw at malinaw na kuha ng problema.",
+    "correct_category": "Hindi tugma ang larawan sa napiling mga kategorya. Palitan ang kategorya o kumuha ulit ng larawang nagpapakita ng problema.",
+    "replace_photo": "Mukhang larawan ito ng ibang screen. Kunan ng litrato ang aktuwal na problema.",
+    "add_context": "Walang malinaw na pampublikong imprastrakturang concern sa larawan. Magdagdag ng ebidensya kung paano nito naaapektuhan ang pampublikong lugar.",
+    "refer_management": "Ang naitalang lokasyon ay nasa loob ng {{facility}}. Idulog ang concern sa {{management}}.",
+    "refer_management_badge": "PINAMAMAHALAANG PASILIDAD",
+    "refer_management_title": "Iulat sa Administrasyon ng Pasilidad",
+    "facilityReferralAdvisory": "Mukhang nasa loob o malapit ka sa {{facility}} (humigit-kumulang {{distance}} m ang layo). Para sa mga concern sa loob ng pasilidad, iulat ito sa {{management}}. Kung nakaaapekto ito sa pampublikong kalsada, bangketa, o pasilidad ng lungsod, maaari kang magpatuloy para masuri ng kawani.",
+    "facilityReferralShort": "Malapit sa {{facility}} (~{{distance}} m). Para sa loob ng pasilidad, idulog sa {{management}}; magpatuloy kung pampublikong lugar ito.",
+    "continueForStaffReview": "Pampublikong isyu ito — Magpatuloy para masuri ng kawani",
+    "noPublicConcern": "Hindi matukoy ang pampublikong imprastrakturang concern sa larawan. Idagdag kung paano nito naaapektuhan ang pampublikong lugar o magpatuloy para masuri ng kawani.",
+    "facilityUncertain": "Maaaring nasa loob ito ng pasilidad na may sariling pamunuan. Hindi pa beripikado ang pananagutan; maaari kang magpatuloy para masuri ng kawani.",
+    "nearby": "Mga katulad na concern sa malapit",
+    "nearbyHelp": "Kung iisang problema ito, magpatuloy para idagdag ang iyong obserbasyon. May sarili kang ticket; maaaring iugnay ng kawani ang magkakaugnay na ulat. Hindi awtomatikong magkapareho ang mga problemang magkalapit.",
+    "differentConcern": "Ibang concern ito",
+    "distance": "humigit-kumulang {{distance}} m ang layo",
+    "nearbyUnavailable": "Hindi masuri ang mga concern sa malapit. Maaari mo pa ring isumite ang iyong ulat."
+},
+    "nativeCaptcha": {
+        "open": "Kumpletuhin ang security check",
+        "complete": "Kumpleto na ang security check",
+        "title": "Security check",
+        "description": "Kumpletuhin ang check para magpatuloy sa pag-sign in.",
+        "close": "Isara ang security check",
+        "unavailable": "Hindi ma-load ang security check. Suriin ang koneksyon at subukan muli.",
+        "retry": "Subukan muli"
+    },
     "reportAutomation": {
       "contactUse": "Ginagamit ang iyong contact details sa pagsusuri ng report, resibo, updates at follow-up. Hindi ito ipinapakita sa pampublikong report.",
       "submitNotice": "Sa pagpindot ng Ipasa ang report, ipapadala ang mga detalye at larawan sa City Engineering para suriin. Gagamitin ang iyong contact details para sa resibo at follow-up ng report.",
@@ -27,10 +92,13 @@
           "possibleScreen": "Posibleng kuha ito ng screen. Maaari kang kumuha muli na kita ang paligid, o ipasa ito para masuri ng kawani.",
           "scopeUnknown": "Hindi pa kumpirmado kung aling serbisyo ang responsable. Maaari mong ipasa ang concern para matukoy ito ng kawani.",
           "unavailable": "Hindi available ang awtomatikong pagsusuri. Maaari mo pa ring ipasa ang concern para masuri ng kawani.",
-          "replacePhoto": "Hindi maaaring isumite ang larawang ito. Kumuha muli na kita ang paligid."
+          "replacePhoto": "Hindi magamit ang larawang ito. Palitan ito ng larawan ng problema.",
+          "privateScene": "Maaaring pribadong lugar ang nasa larawan. Susuriin ng kawani ang sakop ng serbisyo; maaari mo pa ring isumite ang ulat.",
+          "categoryMismatch": "Maaaring hindi tugma ang larawan sa napiling mga kategorya. Maaari mong baguhin ang mga ito o isumite para sa pagsusuri ng kawani."
     },
     "reportMedia": { "photoUnavailable": "Hindi available ang larawan", "loading": "Kinukuha ang larawan", "retry": "Subukan muli" },
     "residentDraft": {
+      "livePhotoRequired":"Kumuha ng bagong larawan gamit ang camera ng PULSO. Awtomatikong idaragdag ang watermark.",
       "accountChanged":"Nagbago ang aktibong account. Buksan muli ang ulat sa orihinal nitong account bago ipasa o i-recover.",
       "manualLocation":"Napiling punto ng problema · hindi alam ang precision",
       "cameraPhoto":"Frame mula sa camera",
@@ -65,6 +133,9 @@
       "cleanup":"Natanggap ang ulat ngunit hindi natapos ang paglinis ng lokal na draft. Itabi ang ticket at huwag muling ipasa ang lumang draft na ito."
     },
     "captureLocation": {
+      "watermarkGpsUnavailable": "Walang GPS reading",
+      "watermarkSelected": "Napiling lokasyon ng problema",
+      "watermarkDevice": "Tantiyang lokasyon mula sa device",
       "sample": "Halimbawang camera preview. Walang kinokolektang lokasyon ng device o aktuwal na sukat sa lugar.",
       "frameFailed": "Hindi na-save ang frame mula sa camera. Subukang muli o pumili ng larawan.",
       "acquiring": "Humihingi ng tantiya ng lokasyon ng device para sa larawang ito. Maaari pa ring kumuha kahit wala ito; suriin ang pin ng problema pagkatapos.",
@@ -72,18 +143,13 @@
       "paused": "Huminto ang pagkuha ng lokasyon nang maitago ang pahina. Buksan muli ang camera para humingi ng bagong tantiya.",
       "estimate": "Naitala ang tantiya ng lokasyon ng device. Maaaring nasa ibang puwesto ang nakunang problema; suriin ang pin nito.",
       "unavailable": "Maaaring walang makuhang tantiya ng lokasyon. Maaari pa ring kumuha ng larawan at manwal na suriin ang pin ng problema.",
-      "saved": "Hiwalay na naitala ang oras ng pagkuha ng larawan. Suriin ang larawan at kumpirmahin ang pin ng problema; hindi pa beripikado ang lokasyon.",
+      "saved": "Hiwalay na naitala ang oras ng pagkuha. Maaari mong baguhin ang pin ng problema; hindi beripikado ang lokasyon.",
       "reading": "Iniulat na accuracy: {{accuracy}}; nakuha noong {{time}}.",
-      "unknownAccuracy": "hindi alam",
-      "watermarkSelected": "Napiling lokasyon ng problema",
-      "watermarkDevice": "Tinatayang lokasyon ng device",
-      "watermarkUnavailable": "Walang lokasyon",
-      "watermarkAccuracy": "Tantiya ±{{accuracy}}m",
-      "watermarkSample": "Halimbawang preview · hindi aktuwal na ebidensya"
+      "unknownAccuracy": "hindi alam"
     },
     "reportIntelligence": {
       "received": "Natanggap ang ulat.",
-      "captureLocation": "Kumuha ng larawan, pagkatapos ay kumpirmahin ang lugar ng problema. Tantiya lamang ang lokasyon mula sa device.",
+      "captureLocation": "Kumuha ng larawan ng problema. Awtomatikong kinukuha ang tantiyang lokasyon mula sa device.",
       "confirmIssuePin": "Sinuri ko na ang pin ay nasa lugar ng problema.",
       "submit": "Ipadala ang ulat"
     },
@@ -124,7 +190,11 @@
       "approximateAccuracy": "Tinataya ±{{accuracy}}m",
       "accurateAccuracy": "GPS ±{{accuracy}}m",
       "gpsSelected": "Napiling GPS",
-      "approximateLocation": "Tinatayang lokasyon"
+      "approximateLocation": "Tinatayang lokasyon",
+      "refiningGps": "Pinapino ang GPS…",
+      "coarseAccuracyHint": "Malawak ang saklaw ng GPS (±{{accuracy}}m). Gamitin ang Baguhin ang lokasyon kung nais ituro ang eksaktong lugar.",
+      "coarseAccuracyHintCompact": "Malawak ang saklaw ng GPS (±{{accuracy}}m). Ituro ang eksaktong lugar sa mapa.",
+      "pinExactSpot": "Ituro sa mapa"
     },
     "mapPublicReports": {
       "loading": "Kinukuha ang mga pampublikong ulat…",
@@ -208,10 +278,10 @@
         },
         "version": "Bersyon ng app {{version}}",
         "guestReport": {
-            "title": "Mag-ulat bilang bisita?",
-            "description": "Maaari kang magpadala ng ulat kahit walang account. Gamitin ang code sa resibo para subaybayan ito anumang oras. Mag-sign in para makita ang lahat ng iyong ulat sa isang lugar.",
-            "continue": "Magpatuloy bilang Bisita",
-            "close": "Isara ang kumpirmasyon ng pag-uulat bilang bisita"
+            "title": "Paano mo gustong mag-ulat?",
+            "description": "Subaybayan ang ulat bilang bisita gamit ang code sa resibo. Mag-sign in para makita ang iyong mga ulat sa Aking Mga Ulat.",
+            "continue": "Mag-ulat bilang bisita",
+            "close": "Isara ang mga pagpipilian sa pag-uulat"
         },
         "home": {
             "heading": "Iulat ang problema sa inyong lugar",
@@ -661,7 +731,9 @@
         "selectedLocationTitle": "Napiling lokasyon",
         "instruction": "Ilipat ang pin sa eksaktong lugar. Suriin ang address bago magpatuloy.",
         "emptySelected": "Wala pang napipiling lugar. Maghanap, o pindutin ang Gamitin ang aking lokasyon.",
-        "confirmStrip": "Tiyaking tinutukoy ng pin ang lokasyon ng problema, hindi ang iyong kasalukuyang kinatatayuan."
+        "confirmStrip": "Tiyaking tinutukoy ng pin ang lokasyon ng problema, hindi ang iyong kasalukuyang kinatatayuan.",
+        "changeLocation": "Baguhin ang lokasyon",
+        "hideMap": "Itago ang mapa"
       },
       "step3Evidence": {
         "title": "Maglakip ng mga larawan ng problema",

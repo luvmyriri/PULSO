@@ -1,0 +1,10 @@
+{
+  "version": "pulso-photo-validation-v2",
+  "minimum_confidence": 0.92,
+  "private_interior_minimum_confidence": 0.90,
+  "blocking_findings": ["screen_rephoto", "no_public_concern", "too_dark_or_unclear"],
+  "dark_luma_ceiling": 36,
+  "dark_minimum_fraction": 0.95,
+  "bright_luma_floor": 80,
+  "bright_maximum_fraction": 0.002
+}

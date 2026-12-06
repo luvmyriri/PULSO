@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { GovWorkspace, GovButton, GovSearch, GovTabs, GovTable, GovDetail, GovState, GovStatus, GovConfirm, formatDate } from '../components/government/GovWorkspace';
 import { governmentRequest, useGovernmentData } from '../utils/governmentApi';
 import { getAuthUser } from '../utils/authSession';
@@ -25,7 +25,7 @@ export default function WorkOrdersWorkspace(){
     const trigger=useRef(null);
     function change(name,value){setParams(current=>{const next=new URLSearchParams(current);value&&value!=='all'?next.set(name,value):next.delete(name);if(['tab','search'].includes(name))next.delete('page');return next;},{replace:name==='search'});}
     function close(){change('wo','');requestAnimationFrame(()=>trigger.current?.focus());}
-    return <GovWorkspace title="Work orders" description="Assignments, field progress and independent completion review." actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search work order, location or owner"/><div className="gov-page-actions__group"><GovButton onClick={records.reload} disabled={records.loading}><RefreshCw size={15}/> Refresh</GovButton>{records.data?.can_create&&<GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Create work order</GovButton>}</div></>}>
+    return <GovWorkspace title="Work orders" description="Assignments, field progress and independent completion review." onRefresh={records.reload} refreshing={records.loading} actions={<><GovSearch value={search} onChange={value=>change('search',value)} placeholder="Search work order, location or owner"/>{records.data?.can_create&&<div className="gov-page-actions__group"><GovButton primary onClick={()=>setCreating(true)}><Plus size={15}/> Create work order</GovButton></div>}</>}>
         <WorkNavigation value="work-orders"/>
         {assignee&&<p className="gov-note" role="status">Showing work for {records.data?.owner_filter || (assignee==='unassigned'?'unassigned orders':'the selected owner')}. <button type="button" className="gov-text-button" onClick={()=>change('assignee','')}>Clear owner filter</button></p>}
         <GovTabs label="Work order queues" value={view} onChange={value=>change('tab',value)} items={QUEUES.map(([value,label])=>({value,label,count:records.error?null:records.data?.counts[value]}))}/>
