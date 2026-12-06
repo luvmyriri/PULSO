@@ -1,0 +1,3 @@
+setup:
+  - project: pulso
+    config: dev
