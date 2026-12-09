@@ -66,7 +66,6 @@ export default function Step2CameraLocation({
   const [isLocating, setIsLocating] = useState(false);
   const [isRefining, setIsRefining] = useState(false);
   const [geoError, setGeoError] = useState(null);
-  const [editingLocation, setEditingLocation] = useState(false);
   const [photoError, setPhotoError] = useState(null);
   const [isAddressCopied, setIsAddressCopied] = useState(false);
 
@@ -450,10 +449,12 @@ export default function Step2CameraLocation({
     }
   }, [canProceed, onContinue]);
 
+  const showFallbackMap = native && !isLocating && (!hasReportLocation(locationData) || !isInsideJurisdiction || Boolean(geoError));
+
   return (
-    <div className="flex min-w-0 flex-col justify-between flex-1 space-y-4">
-      {/* â”€â”€ Compact Header â”€â”€ */}
-      <div className="space-y-0.5">
+    <div className="flex min-w-0 flex-col flex-1 gap-4">
+      {/* Compact Header */}
+      <div className="space-y-0.5 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-[#ff8a3d]">
             {t('reportWizard.step2CameraLocation.badge', 'STEP 1 OF 5 / EVIDENCE & LOCATION')}
@@ -467,19 +468,19 @@ export default function Step2CameraLocation({
         </p>
       </div>
 
-      {/* â”€â”€ Main Vertical Stack (Exact match to Quick Report reference) â”€â”€ */}
-      <div className="space-y-3.5">
-        {/* â”€â”€ 1. Location Card (Matches reference image) â”€â”€ */}
-        <div className="min-w-0 p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/60 rounded-2xl transition-all shadow-2xs">
-          <div data-report-location-card className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-2 sm:gap-x-3 gap-y-2">
+      {/* Main Vertical Stack */}
+      <div className="flex-1 flex flex-col gap-3.5 min-h-0">
+        {/* 1. Location Card */}
+        <div className="min-w-0 shrink-0 p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/60 rounded-2xl transition-all shadow-2xs">
+          <div data-report-location-card className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 sm:gap-x-3 gap-y-2">
             {/* MapPin Badge Icon */}
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 text-[#ff6b00] border border-orange-500/25 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 dark:bg-orange-500/20 text-[#ff6b00] border border-orange-500/25 flex items-center justify-center shrink-0">
               <MapPin size={20} className="text-[#ff6b00]" />
             </div>
 
             <div className="contents">
               {/* Address Text + Copy Button */}
-              <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-2">
                 <LocationAddressPanel address={displayStructuredAddress} coordinates={locationData} gpsAddress showCoordinates={false} showPlusCode hideTitle loading={isLocating || locationData?.addressStatus === 'LOADING'} />
                 <button
                   type="button"
@@ -522,26 +523,21 @@ export default function Step2CameraLocation({
                   <RotateCcw size={13} className={isLocating ? 'animate-spin text-[#ff6b00]' : ''} />
                 </button>}
               </LocationCoordinates></div>
-              {(isRefining || isCoarseDeviceLocation) && (
-                <div className="col-span-2 min-w-0 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
-                  {isRefining && (
-                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                      <Loader2 size={12} className="animate-spin text-[#ff6b00]" />
-                      <span>{t('locationPrivacy.refiningGps')}</span>
-                    </span>
-                  )}
-                  {isCoarseDeviceLocation && !isRefining && (
-                    <span>{t('locationPrivacy.coarseAccuracyHint', { accuracy: Math.round(locationData.accuracy) })}</span>
-                  )}
+              {isRefining && (
+                <div className="col-span-2 min-w-0 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Loader2 size={12} className="animate-spin text-[#ff6b00]" />
+                    <span>{t('locationPrivacy.refiningGps')}</span>
+                  </span>
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* â”€â”€ 2. Photo / Camera Box (Exact match to reference) â”€â”€ */}
+        {/* 2. Photo / Camera Box (Fills available height cleanly to eliminate deadspace) */}
         {!hasPhoto ? (
-          <div className="min-w-0 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-4 sm:p-7 bg-slate-50/50 dark:bg-slate-950/40 text-center flex flex-col items-center justify-center gap-3 transition-all">
+          <div className="flex-1 min-h-[240px] min-w-0 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-5 sm:p-7 bg-slate-50/50 dark:bg-slate-950/40 text-center flex flex-col items-center justify-center gap-3.5 transition-all">
             <div className="w-14 h-14 rounded-full bg-white dark:bg-slate-800 shadow-xs border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
               <Camera size={26} strokeWidth={2} />
             </div>
@@ -632,21 +628,16 @@ export default function Step2CameraLocation({
       </div>
 
 
-      {/* â”€â”€ Pinned Card Footer â”€â”€ */}
-      <div className="space-y-3">
-        {geoError && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{geoError}</p>}
-        {!native && <button type="button" onClick={() => setEditingLocation(value => !value)}
-          aria-expanded={editingLocation} aria-controls="report-location-editor"
-          className="min-h-11 px-2 text-sm font-semibold text-orange-700 dark:text-orange-300 underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-blue-600">
-          {editingLocation
-            ? t('reportWizard.step2Location.hideMap', 'Hide map')
-            : t('reportWizard.step2Location.changeLocation', 'Change location')}
-        </button>}
-        {(editingLocation || (native && !isLocating && (!hasReportLocation(locationData) || !isInsideJurisdiction || geoError))) && <div id="report-location-editor">
-          <Step2LocationMap isMapLoaded={isMapLoaded} locationData={locationData}
-            onLocationChange={handleManualLocationChange} showFooter={false} />
-        </div>}
-      </div>
+      {/* Optional GPS Error / Fallback Map (only rendered when needed) */}
+      {(geoError || showFallbackMap) && (
+        <div className="space-y-3 shrink-0">
+          {geoError && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{geoError}</p>}
+          {showFallbackMap && <div id="report-location-editor">
+            <Step2LocationMap isMapLoaded={isMapLoaded} locationData={locationData}
+              onLocationChange={handleManualLocationChange} showFooter={false} />
+          </div>}
+        </div>
+      )}
       <WizardCardFooter
         onBack={onBack}
         onContinue={onContinue}

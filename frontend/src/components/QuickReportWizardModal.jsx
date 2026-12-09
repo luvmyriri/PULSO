@@ -983,21 +983,6 @@ function QuickReportWizardModal({
                                                 ) : <LocationAccuracyBadge location={reportLocation} />}
                                             </LocationCoordinates>
                                         )}
-                                        {reportLocation?.source === 'device-gps' &&
-                                         Number.isFinite(reportLocation?.accuracy) &&
-                                         reportLocation.accuracy > COARSE_GPS_ACCURACY_M &&
-                                         onOpenLocationPicker && (
-                                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
-                                                <span>{t('locationPrivacy.coarseAccuracyHintCompact', { accuracy: Math.round(reportLocation.accuracy) })}</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={onOpenLocationPicker}
-                                                    className="min-h-11 px-2.5 font-bold text-orange-700 dark:text-orange-300 underline underline-offset-4 cursor-pointer focus-visible:outline-3 focus-visible:outline-blue-600"
-                                                >
-                                                    {t('locationPrivacy.pinExactSpot')}
-                                                </button>
-                                            </div>
-                                        )}
                                         {!reportLocation && requestDeviceLocation && (
                                             <div className="flex flex-wrap items-center gap-2 mt-3" aria-label="Location controls">
                                                 <button

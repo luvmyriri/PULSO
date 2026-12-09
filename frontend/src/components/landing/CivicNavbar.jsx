@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu, X, PhoneCall, LogIn, UserPlus, LogOut, ArrowRight, User } from 'lucide-react';
+import { Menu, X, LogIn, UserPlus, LogOut, ArrowRight, User, ChevronDown, Check, Smartphone } from 'lucide-react';
 import Branding from '../Branding';
 import ThemeToggle from '../ThemeToggle';
 import PwaModal from './PwaModal';
@@ -30,6 +30,34 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
   const [pwaModalOpen, setPwaModalOpen] = useState(false);
   const handleOpenPwa = onOpenPwaModal || (() => setPwaModalOpen(true));
   const [activeSection, setActiveSection] = useState(propActiveTab || 'home');
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef(null);
+  const [mobileLangOpen, setMobileLangOpen] = useState(false);
+  const mobileLangRef = useRef(null);
+
+  useEffect(() => {
+    if (!langMenuOpen && !mobileLangOpen) return undefined;
+    const handleOutside = (e) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target)) {
+        setLangMenuOpen(false);
+      }
+      if (mobileLangRef.current && !mobileLangRef.current.contains(e.target)) {
+        setMobileLangOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        setMobileLangOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [langMenuOpen, mobileLangOpen]);
 
   // Synchronize if parent explicitly updates activeTab prop
   useEffect(() => {
@@ -44,6 +72,11 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
     const handleScroll = () => {
       const scrollY = window.scrollY;
       setScrolled(scrollY > 20);
+
+      // Only run landing-page section scroll-spy on the home routes
+      if (typeof window !== 'undefined' && !['/', '/resident-home'].includes(window.location.pathname)) {
+        return;
+      }
 
       // Top fold is always 'home'
       if (scrollY < 140) {
@@ -285,36 +318,61 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
           {/* Desktop Controls & Persistent Auth Area */}
           <div className="hidden md:flex items-center gap-2 sm:gap-2.5 shrink-0">
 
-            {/* Language Toggle (EN / TL) */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-xs font-bold border border-slate-200/80 dark:border-slate-700">
+            {/* Language Dropdown (EN / TL) */}
+            <div ref={langMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => changeLanguage('en')}
-                className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  !i18n.language?.startsWith('tl')
-                    ? 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs font-black'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                aria-label="Switch to English"
+                onClick={() => setLangMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={langMenuOpen}
+                aria-label="Select language"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-transparent hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#ff6b00] dark:hover:text-[#ff6b00] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
               >
-                EN
+                <span>{i18n.language?.startsWith('tl') ? 'TL' : 'EN'}</span>
+                <ChevronDown size={14} className={`transition-transform duration-150 ${langMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => changeLanguage('tl')}
-                className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                  i18n.language?.startsWith('tl')
-                    ? 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs font-black'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                aria-label="Palitan sa Tagalog"
-              >
-                TL
-              </button>
+              {langMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Language options"
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-36 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg p-1"
+                >
+                  {[
+                    { code: 'en', label: 'English' },
+                    { code: 'tl', label: 'Filipino' },
+                  ].map((item) => {
+                    const isActive = item.code === 'tl'
+                      ? Boolean(i18n.language?.startsWith('tl'))
+                      : !i18n.language?.startsWith('tl');
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isActive}
+                        onClick={() => {
+                          changeLanguage(item.code);
+                          localStorage.setItem('pulso_language', item.code);
+                          localStorage.setItem('i18nextLng', item.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                          isActive
+                            ? 'font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800/60'
+                            : 'font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {isActive && <Check size={14} className="text-[#ff6b00] shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {/* Theme Toggle */}
-            <ThemeToggle />
+            {/* Theme Toggle (Unshaded, matching 40px height & border) */}
+            <ThemeToggle transparent />
 
             {/* STATE-AWARE AUTHENTICATION WIDGET */}
             {currentUser ? (
@@ -427,15 +485,15 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
               /* Mobile Not Signed-In: Clean Sign In button (Sign up available in mobile drawer) */
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff6b00] text-white font-bold text-xs shadow-2xs whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.98] text-white font-heading font-extrabold text-xs shadow-xs whitespace-nowrap transition-all"
                 aria-label="Sign in to your account"
               >
-                <LogIn size={13} />
+                <LogIn size={14} />
                 <span>Sign In</span>
               </Link>
             )}
 
-            <div className="hidden sm:block"><ThemeToggle /></div>
+            <div className="hidden sm:block"><ThemeToggle transparent /></div>
 
             {/* Mobile Hamburger Toggle for Secondary Nav Links - guaranteed shrink-0 visibility */}
             <button
@@ -455,8 +513,9 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
         {mobileMenuOpen && (
           <div
             id="mobile-navigation"
-            className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070a12] px-4 pt-3 pb-6 space-y-3 shadow-xl"
+            className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070a12] px-4 pt-3 pb-5 space-y-3.5 shadow-xl"
           >
+            {/* Primary Navigation Links */}
             <div className="space-y-1">
               {navLinks.map((item) => {
                 const isActive = currentActiveTab === item.id;
@@ -464,9 +523,9 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
                   <button
                     key={item.id}
                     onClick={item.onClick}
-                    className={`w-full text-left py-2.5 px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer flex items-center justify-between ${
+                    className={`w-full min-h-[44px] text-left py-2.5 px-3.5 rounded-xl text-sm font-bold transition-colors cursor-pointer flex items-center justify-between ${
                       isActive
-                        ? 'bg-orange-50 dark:bg-orange-950/40 text-[#ff6b00] font-black'
+                        ? 'bg-orange-50/90 dark:bg-orange-950/35 text-[#ff6b00] font-extrabold'
                         : 'text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
@@ -480,52 +539,87 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
                 <button
                   type="button"
                   onClick={() => { setMobileMenuOpen(false); handleOpenPwa(); }}
-                  className="w-full text-left py-2.5 px-3 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between"
+                  className="w-full min-h-[44px] text-left py-2.5 px-3.5 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between"
                 >
-                  <span>Install Mobile App</span>
+                  <span className="inline-flex items-center gap-2">
+                    <Smartphone size={15} className="text-[#ff6b00]" aria-hidden="true" />
+                    <span>Install Mobile App</span>
+                  </span>
                 </button>
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between px-2">
-              <span className="text-xs font-semibold text-slate-500">Language:</span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => changeLanguage('en')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    !i18n.language?.startsWith('tl')
-                      ? 'bg-[#ff6b00] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeLanguage('tl')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    i18n.language?.startsWith('tl')
-                      ? 'bg-[#ff6b00] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  Tagalog
-                </button>
+            {/* Preferences: Language Dropdown & 3-Option Theme Toggle */}
+            <div className="border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800">
+              {/* Language Dropdown Row */}
+              <div className="flex items-center justify-between gap-3 px-1 py-2.5">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Language</span>
+                <div ref={mobileLangRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setMobileLangOpen((open) => !open)}
+                    aria-haspopup="menu"
+                    aria-expanded={mobileLangOpen}
+                    aria-label="Select language"
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:text-[#ff6b00] dark:hover:text-[#ff6b00] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
+                  >
+                    <span>{i18n.language?.startsWith('tl') ? 'Filipino' : 'English'}</span>
+                    <ChevronDown size={14} className={`transition-transform duration-150 ${mobileLangOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </button>
+                  {mobileLangOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Language options"
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-36 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg p-1"
+                    >
+                      {[
+                        { code: 'en', label: 'English' },
+                        { code: 'tl', label: 'Filipino' },
+                      ].map((item) => {
+                        const isActive = item.code === 'tl'
+                          ? Boolean(i18n.language?.startsWith('tl'))
+                          : !i18n.language?.startsWith('tl');
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isActive}
+                            onClick={() => {
+                              changeLanguage(item.code);
+                              localStorage.setItem('pulso_language', item.code);
+                              localStorage.setItem('i18nextLng', item.code);
+                              setMobileLangOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                              isActive
+                                ? 'font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800/60'
+                                : 'font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            }`}
+                          >
+                            <span>{item.label}</span>
+                            {isActive && <Check size={14} className="text-[#ff6b00] shrink-0" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
 
-            {/* Theme Row in Mobile Drawer */}
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between px-2">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Theme:</span>
-              <ThemeToggle size={14} />
+              {/* 3-Icon Theme Row (Light / Dark / System) */}
+              <div className="flex items-center justify-between gap-3 px-1 py-2.5">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Theme</span>
+                <ThemeToggle size={15} transparent alwaysShowOptions />
+              </div>
             </div>
 
             {/* Mobile Drawer Auth Actions */}
             {currentUser ? (
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="pt-1 space-y-2">
                 <Link
                   to="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-between w-full py-3 px-4 rounded-xl bg-orange-50 dark:bg-slate-800 border border-orange-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm"
                 >
                   <div className="flex items-center gap-2">
@@ -540,39 +634,34 @@ export default function CivicNavbar({ onOpenTrackModal, onOpenPwaModal, mode, ac
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/20 text-red-600 dark:text-red-400 font-bold text-xs"
+                  className="flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/20 text-red-600 dark:text-red-400 font-bold text-xs cursor-pointer"
                 >
                   <LogOut size={14} />
                   <span>Sign Out</span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <Link
                   to="/register"
-                  className="flex items-center justify-center gap-1.5 w-full py-3 text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-white font-bold text-xs sm:text-sm hover:border-[#ff6b00] hover:text-[#ff6b00] transition-colors shadow-2xs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center gap-1.5 w-full min-h-[46px] py-2.5 text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-900 dark:text-white font-bold text-xs sm:text-sm hover:border-[#ff6b00] hover:text-[#ff6b00] transition-colors"
                   aria-label="Create a resident account"
                 >
-                  <UserPlus size={14} className="text-[#ff6b00]" />
+                  <UserPlus size={15} className="text-[#ff6b00]" />
                   <span>Create Account</span>
                 </Link>
                 <Link
                   to="/login"
-                  className="flex items-center justify-center gap-1.5 w-full py-3 text-center rounded-xl bg-[#ff6b00] text-white font-bold text-xs sm:text-sm shadow-sm hover:bg-[#e65c00] transition-colors"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center gap-1.5 w-full min-h-[46px] py-2.5 text-center rounded-xl bg-[#ff6b00] text-white font-heading font-extrabold text-xs sm:text-sm shadow-sm hover:bg-[#e65c00] transition-colors"
                   aria-label="Sign in to your account"
                 >
-                  <LogIn size={14} />
+                  <LogIn size={15} />
                   <span>Sign In</span>
                 </Link>
               </div>
             )}
-
-            <a
-              href="tel:0288882256"
-              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 font-bold text-xs border border-red-200 dark:border-red-900"
-            >
-              <PhoneCall size={14} /> Emergency: (02) 8888-2256
-            </a>
           </div>
         )}
       </nav>

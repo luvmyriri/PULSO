@@ -1,4 +1,4 @@
-import NativeAppHeader from '../components/mobile/NativeAppHeader';
+import NativeAppHeader, { NativeLanguagePicker } from '../components/mobile/NativeAppHeader';
 import { isNativeAndroid } from '../utils/appContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -26,6 +26,7 @@ import { clearAuthSession, setAuthSession } from '../utils/authSession';
 import { API_BASE_URL } from '../utils/apiBase';
 
 import { CREATE_LOGIN_CONTENT, getLoginContent } from '../data/createLoginContent';
+import './Login.css';
 
 // ---------------------------------------------------------------------------
 // Step 4 Pure Validation Functions (Single source of truth)
@@ -1965,8 +1966,40 @@ export default function Register() {
         !ageError
     );
 
+    const [isMobileViewport, setIsMobileViewport] = useState(() =>
+        typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const mq = window.matchMedia('(max-width: 1023px)');
+        const onChange = (e) => setIsMobileViewport(e.matches);
+        setIsMobileViewport(mq.matches);
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
+
+    const isMobileAppLayout = isNativeAndroid() || isMobileViewport;
+
+    // Prevent 1px white subpixel edge seam on mobile sheet layout on fractional DPI displays
+    useEffect(() => {
+        if (typeof document === 'undefined' || !isMobileAppLayout) return undefined;
+        const prevHtmlBg = document.documentElement.style.backgroundColor;
+        const prevBodyBg = document.body.style.backgroundColor;
+        document.documentElement.style.backgroundColor = '#081B2E';
+        document.body.style.backgroundColor = '#081B2E';
+        return () => {
+            document.documentElement.style.backgroundColor = prevHtmlBg;
+            document.body.style.backgroundColor = prevBodyBg;
+        };
+    }, [isMobileAppLayout]);
+
     return (
-        <div className="relative min-h-screen h-[100dvh] max-h-[100dvh] w-full bg-gradient-to-b from-white via-[#fffbf9] to-[#fff7f0]/40 dark:from-[#070a12] dark:via-[#090e1a] dark:to-[#070a12] font-sans text-slate-900 dark:text-white flex flex-col justify-between overflow-hidden select-none">
+        <div className={`relative min-h-screen h-[100dvh] max-h-[100dvh] w-full ${
+            isMobileAppLayout
+                ? 'bg-[#081B2E]'
+                : 'bg-gradient-to-b from-white via-[#fffbf9] to-[#fff7f0]/40 dark:from-[#070a12] dark:via-[#090e1a] dark:to-[#070a12]'
+        } font-sans text-slate-900 dark:text-white flex flex-col justify-between overflow-hidden select-none`}>
 
             {/* Hidden File Upload Inputs */}
             <input
@@ -2000,11 +2033,125 @@ export default function Register() {
 
 
 
-            {isNativeAndroid() && <NativeAppHeader appearance="hero" transparent />}
-            {/* ── Top Header: Logo, Dynamic Progress, Theme Toggle (Mirrored from Login) ───────────── */}
-            <header className={isNativeAndroid() ? "relative z-20 w-full shrink-0 px-4 py-2" : "relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 w-full flex flex-col gap-2 shrink-0"}>
-                {!isNativeAndroid() && (
+            {/* ── Mobile / APK Top Controls (Back Arrow + Language Dropdown + Appearance Toggle) ── */}
+            {isMobileAppLayout && (
                 <>
+                    <Link
+                        to="/login"
+                        aria-label="Back to Sign In"
+                        title="Back to Sign In"
+                        className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-white backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
+                    >
+                        <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
+                    </Link>
+                    <div className="absolute right-4 sm:right-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 flex items-center gap-1.5">
+                        <div className="pulso-banner-language">
+                            <NativeLanguagePicker />
+                        </div>
+                        <div className="pulso-banner-theme-toggle">
+                            <ThemeToggle singleIcon />
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* ── Native Mobile App APK Hero Banner (Matches Login: Bonifacio Monument + PULSO + Stepper) ── */}
+            {isMobileAppLayout ? (
+                <header className={`relative z-10 w-full ${step === 1 ? 'shrink-0 lg:flex-1 lg:min-h-[200px] flex flex-col justify-center' : 'shrink-0'} overflow-hidden bg-[#081B2E] px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+1.15rem)] pb-10 text-center text-white`}>
+                    <img
+                        src="/resident-hero/native-bonifacio-monument.webp"
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 w-full h-full max-w-none scale-[1.02] object-cover object-center opacity-50 select-none"
+                    />
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081B2E]/55 via-[#0B2540]/65 to-[#081B2E]/92"
+                    />
+
+                    <div className="relative z-10 flex flex-col items-center">
+                        <div className="inline-flex flex-col items-center" aria-label="PULSO">
+                            <div className="text-[25px] leading-[0.9] tracking-[-0.03em] font-heading font-black text-white inline-flex items-center select-none">
+                                <span>PULS</span>
+                                <span className="sr-only">O</span>
+                                <svg
+                                    viewBox="0 0 88 104"
+                                    fill="none"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    aria-hidden="true"
+                                    className="h-[0.92em] w-auto ml-[0.03em] translate-y-[0.05em] shrink-0"
+                                >
+                                    <defs>
+                                        <linearGradient id="pulsoRegPinGrad" x1="16" y1="8" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stopColor="#ff7b00" />
+                                            <stop offset="100%" stopColor="#f25c00" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path
+                                        d="M44 4C21.9 4 4 21.9 4 44C4 69.8 34.4 95.6 41.9 101.6C43.1 102.6 44.9 102.6 46.1 101.6C53.6 95.6 84 69.8 84 44C84 21.9 66.1 4 44 4Z"
+                                        fill="url(#pulsoRegPinGrad)"
+                                    />
+                                    <circle cx="44" cy="42" r="20.5" fill="#ffffff" />
+                                    <path
+                                        d="M27.5 42H33.5L37.5 30.5L42.8 53.5L47.5 36.5L51 45L54.2 42H60.5"
+                                        stroke="#ff6b00"
+                                        strokeWidth="4.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </div>
+                            <svg
+                                viewBox="0 0 360 22"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                                aria-hidden="true"
+                                className="w-[120px] h-auto mt-1"
+                            >
+                                <path
+                                    d="M4 18C74 7 244 10 356 4C266 15 96 15 4 18Z"
+                                    fill="#ff6b00"
+                                />
+                            </svg>
+                        </div>
+
+                        {step <= 5 ? (
+                            <div className="w-full max-w-[340px] flex flex-col gap-1.5 mt-3.5">
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="font-bold text-[11px] uppercase tracking-wider text-[#ff8a3d]">
+                                        STEP {step} OF 5
+                                    </span>
+                                    <span className="text-xs font-semibold text-white/90 truncate max-w-[180px]">
+                                        {STEP_LABELS[step]}
+                                    </span>
+                                </div>
+                                <div
+                                    className="grid grid-cols-5 gap-1.5 w-full"
+                                    role="progressbar"
+                                    aria-valuenow={step}
+                                    aria-valuemin={1}
+                                    aria-valuemax={5}
+                                    aria-label={`Step ${step} of 5: ${STEP_LABELS[step]}`}
+                                >
+                                    {[1, 2, 3, 4, 5].map((s) => (
+                                        <div
+                                            key={s}
+                                            className={`h-1.5 rounded-full transition-all duration-300 ${s <= step ? 'bg-[#ff6b00]' : 'bg-white/25'}`}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+                                <CheckCircle2 size={13} />
+                                <span>Registration Complete</span>
+                            </div>
+                        )}
+                    </div>
+                </header>
+            ) : (
+            /* ── Web Top Header: Logo, Dynamic Progress, Theme Toggle (Mirrored from Login) ───────────── */
+            <header className="relative z-20 max-w-[1760px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-3 pb-1 sm:pt-3.5 sm:pb-1 w-full flex flex-col gap-2 shrink-0">
                 {/* Main Header Row */}
                 <div className="w-full flex justify-between items-center gap-2">
                     <Link
@@ -2067,10 +2214,7 @@ export default function Register() {
                     </div>
                 </div>
 
-                </>
-                )}
-
-                {/* Mobile: Step-by-Step progress placed at the bottom of the header (Segmented Stepper) */}
+                {/* Mobile Web: Step-by-Step progress placed at the bottom of the header (Segmented Stepper) */}
                 {step <= 5 ? (
                     <div className="sm:hidden w-full flex flex-col gap-1.5 pt-1.5">
                         <div className="flex items-center justify-between text-xs">
@@ -2107,10 +2251,20 @@ export default function Register() {
                     </div>
                 )}
             </header>
+            )}
 
-            {/* ── Main Single-Focus Content Area (Mobile & Landscape Responsive) ────── */}
-            <main ref={mainScrollRef} className={`relative z-10 w-full flex-1 flex flex-col items-center justify-start ${step === 2 ? 'px-3 sm:px-6 py-0 sm:py-3 pb-safe' : 'px-2.5 sm:px-6 py-2 sm:py-4 pb-safe'} ${step === 1 && isNativeAndroid() ? 'overflow-hidden' : 'overflow-y-auto scroll-pt-4'}`}>
-                <div className={`w-full ${step === 1 ? 'max-w-4xl lg:max-w-[860px]' : step === 2 ? 'max-w-4xl lg:max-w-[880px] min-h-[calc(100dvh-4.5rem)] sm:min-h-0' : step === 3 ? 'max-w-4xl lg:max-w-[980px] xl:max-w-[1000px]' : step === 4 ? 'max-w-xl lg:max-w-[560px]' : step === 5 ? 'max-w-xl lg:max-w-[520px]' : 'max-w-2xl'} bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-[20px] shadow-xl flex flex-col ${step === 1 ? 'p-3.5 sm:p-5 lg:p-5' : step === 2 ? 'p-3 sm:p-5 lg:p-6' : step === 3 ? 'p-4 sm:p-6 lg:p-7' : step === 4 ? 'p-5 sm:p-7 lg:p-9 rounded-[20px]' : step === 5 ? 'p-5 sm:p-8 lg:p-10 rounded-[20px]' : 'p-3.5 sm:p-6 landscape:p-3'} ${step === 1 && isNativeAndroid() ? 'h-full min-h-0 my-0' : step === 2 ? 'my-0 sm:my-2 lg:my-auto' : (step === 3 || step === 4 || step === 5) ? 'my-0 sm:my-2 lg:my-3' : 'my-0 lg:my-auto'}`}>
+            {/* ── Main Single-Focus Content Area (Rounded Bottom Sheet on Mobile APK, Centered Card on Web) ────── */}
+            <main
+                ref={mainScrollRef}
+                className={isMobileAppLayout
+                    ? `relative z-20 -mt-6 ${step === 1 ? 'flex-1 min-h-0 lg:flex-none lg:shrink-0' : 'flex-1 min-h-0'} w-full bg-white dark:bg-[#0D1829] rounded-t-[32px] px-5 pt-6 pb-[calc(var(--pulso-safe-bottom,env(safe-area-inset-bottom,16px))+1.25rem)] flex flex-col items-center overflow-y-auto scroll-pt-4`
+                    : `relative z-10 w-full flex-1 flex flex-col items-center justify-start ${step === 2 ? 'px-3 sm:px-6 py-0 sm:py-3 pb-safe' : 'px-2.5 sm:px-6 py-2 sm:py-4 pb-safe'} overflow-y-auto scroll-pt-4`
+                }
+            >
+                <div className={isMobileAppLayout
+                    ? `w-full ${isNativeAndroid() ? 'max-w-[520px]' : step <= 3 ? 'max-w-[860px]' : 'max-w-[540px]'} flex-1 flex flex-col bg-transparent border-0 shadow-none p-0`
+                    : `w-full ${step === 1 ? 'max-w-4xl lg:max-w-[860px]' : step === 2 ? 'max-w-4xl lg:max-w-[880px] min-h-[calc(100dvh-4.5rem)] sm:min-h-0' : step === 3 ? 'max-w-4xl lg:max-w-[980px] xl:max-w-[1000px]' : step === 4 ? 'max-w-xl lg:max-w-[560px]' : step === 5 ? 'max-w-xl lg:max-w-[520px]' : 'max-w-2xl'} bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-[20px] shadow-xl flex flex-col ${step === 1 ? 'p-3.5 sm:p-5 lg:p-5' : step === 2 ? 'p-3 sm:p-5 lg:p-6' : step === 3 ? 'p-4 sm:p-6 lg:p-7' : step === 4 ? 'p-5 sm:p-7 lg:p-9 rounded-[20px]' : step === 5 ? 'p-5 sm:p-8 lg:p-10 rounded-[20px]' : 'p-3.5 sm:p-6 landscape:p-3'} ${step === 2 ? 'my-0 sm:my-2 lg:my-auto' : (step === 3 || step === 4 || step === 5) ? 'my-0 sm:my-2 lg:my-3' : 'my-0 lg:my-auto'}`
+                }>
                     <AnimatePresence mode="wait">
 
                         {/* ── STEP 1: Which ID do you have with you? ── */}
@@ -2121,7 +2275,7 @@ export default function Register() {
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -20 }}
                                 transition={{ duration: 0.25 }}
-                                className="flex flex-col h-full min-h-0 justify-between"
+                                className={isMobileAppLayout ? 'flex-1 flex flex-col justify-between gap-4' : 'flex flex-col h-full min-h-0 justify-between'}
                             >
                                 <div className="flex flex-col">
                                     {/* Header & Instructions */}
@@ -2153,7 +2307,7 @@ export default function Register() {
 
                                                 </span>
                                             </div>
-                                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2 sm:gap-2.5 lg:gap-2.5">
+                                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2.5">
                                                 {SUPPORTED_ID_TYPES.filter(t => t.tier === 'primary').map((t) => {
                                                     const isSelected = formData.selectedIdType === t.id;
                                                     const activeIndex = SUPPORTED_ID_TYPES.findIndex(item => item.id === formData.selectedIdType);
@@ -2169,7 +2323,7 @@ export default function Register() {
                                                             tabIndex={isTabFocusable ? 0 : -1}
                                                             onKeyDown={(e) => handleIdKeyDown(e, t.id)}
                                                             onClick={() => handleSelectId(t)}
-                                                            className={`${isNativeAndroid() ? 'p-2 min-h-[58px] h-[58px] flex-row items-center gap-2' : 'p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px]'} rounded-xl border text-left transition-all flex w-full cursor-pointer group select-none ${isSelected
+                                                            className={`${isNativeAndroid() ? 'p-2.5 min-h-[64px] h-[64px] flex-row items-center gap-2.5' : 'p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px]'} rounded-xl border text-left transition-all flex w-full cursor-pointer group select-none ${isSelected
                                                                 ? 'bg-orange-50/80 dark:bg-orange-950/40 border-[#ff6b00] ring-2 ring-[#ff6b00]/30 shadow-xs'
                                                                 : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-300 dark:border-slate-700 hover:border-orange-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800/80 active:scale-[0.98]'
                                                                 }`}
@@ -2221,7 +2375,7 @@ export default function Register() {
 
                                                 </span>
                                             </div>
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 lg:gap-2.5">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                                                 {SUPPORTED_ID_TYPES.filter(t => t.tier === 'secondary').map((t) => {
                                                     const isSelected = formData.selectedIdType === t.id;
                                                     const activeIndex = SUPPORTED_ID_TYPES.findIndex(item => item.id === formData.selectedIdType);
@@ -2237,7 +2391,7 @@ export default function Register() {
                                                             tabIndex={isTabFocusable ? 0 : -1}
                                                             onKeyDown={(e) => handleIdKeyDown(e, t.id)}
                                                             onClick={() => handleSelectId(t)}
-                                                            className={`${isNativeAndroid() ? `p-2 min-h-[58px] h-[58px] flex-row items-center gap-2 ${t.id === 'barangay' ? 'col-span-2 w-[calc(50%-0.25rem)] justify-self-center' : ''}` : 'p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px]'} rounded-xl border text-left transition-all flex ${isNativeAndroid() && t.id === 'barangay' ? '' : 'w-full'} cursor-pointer group select-none ${isSelected
+                                                            className={`${isNativeAndroid() ? `p-2.5 min-h-[64px] h-[64px] flex-row items-center gap-2.5 ${t.id === 'barangay' ? 'col-span-2 w-[calc(50%-0.3125rem)] justify-self-center' : 'w-full'}` : `p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px] ${t.id === 'barangay' ? 'col-span-2 w-[calc(50%-0.3125rem)] justify-self-center sm:col-span-1 sm:w-full' : 'w-full'}`} rounded-xl border text-left transition-all flex cursor-pointer group select-none ${isSelected
                                                                 ? 'bg-orange-50/80 dark:bg-orange-950/40 border-[#ff6b00] ring-2 ring-[#ff6b00]/30 shadow-xs'
                                                                 : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-300 dark:border-slate-700 hover:border-orange-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800/80 active:scale-[0.98]'
                                                                 }`}
@@ -2282,17 +2436,17 @@ export default function Register() {
                                         role="region"
                                         aria-live="polite"
                                         aria-label="ID Requirements Tip"
-                                        className={`${isNativeAndroid() ? 'mt-2 p-2 min-h-[46px] gap-2' : 'mt-3 sm:mt-3.5 lg:mt-2.5 p-3 sm:p-3.5 lg:p-2.5 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[72px] sm:min-h-[76px] lg:min-h-[62px]'} rounded-xl bg-orange-50/70 dark:bg-orange-950/25 border border-orange-200/80 dark:border-orange-900/40 flex items-start transition-all`}
+                                        className={`${isNativeAndroid() ? 'mt-2.5 p-3 min-h-[64px] gap-2.5' : 'mt-3 sm:mt-3.5 lg:mt-2.5 p-3 sm:p-3.5 lg:p-2.5 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[72px] sm:min-h-[76px] lg:min-h-[62px]'} rounded-xl bg-orange-50/70 dark:bg-orange-950/25 border border-orange-200/80 dark:border-orange-900/40 flex items-start transition-all`}
                                     >
-                                        <Info className={`${isNativeAndroid() ? 'w-4 h-4' : 'w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-[18px] lg:h-[18px]'} text-[#ff6b00] shrink-0 mt-0.5`} aria-hidden="true" />
-                                        <div className={`${isNativeAndroid() ? 'text-[11px] leading-snug' : 'text-xs sm:text-sm lg:text-[13px] leading-relaxed'} flex-1 min-w-0`}>
+                                        <Info className={`${isNativeAndroid() ? 'w-5 h-5' : 'w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-[18px] lg:h-[18px]'} text-[#ff6b00] shrink-0 mt-0.5`} aria-hidden="true" />
+                                        <div className={`${isNativeAndroid() ? 'text-xs leading-relaxed' : 'text-xs sm:text-sm lg:text-[13px] leading-relaxed'} flex-1 min-w-0`}>
                                             {selectedIdTypeObj ? (
                                                 <>
                                                     <p className="font-bold text-slate-900 dark:text-white">
                                                         You will need: {selectedIdTypeObj.idNumberLabel}
                                                     </p>
                                                     {selectedIdTypeObj.instructions && (
-                                                        <p className={`${isNativeAndroid() ? 'hidden' : 'text-slate-600 dark:text-slate-300 mt-0.5'}`}>
+                                                        <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                                                             {selectedIdTypeObj.instructions}
                                                         </p>
                                                     )}
@@ -2308,7 +2462,7 @@ export default function Register() {
                                     {/* Privacy Policy & Terms of Service Agreement Checkbox */}
                                     <div
                                         onClick={() => setAgreedToTerms(prev => !prev)}
-                                        className={`${isNativeAndroid() ? 'mt-2 p-2 gap-2 min-h-[44px]' : 'mt-2.5 sm:mt-3 lg:mt-2 p-2.5 sm:p-3 lg:p-2 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[44px] lg:min-h-[40px]'} rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 flex items-start cursor-pointer transition-colors group select-none`}
+                                        className={`${isNativeAndroid() ? 'mt-3 p-3 gap-2.5 min-h-[48px]' : 'mt-2.5 sm:mt-3 lg:mt-2 p-2.5 sm:p-3 lg:p-2 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[44px] lg:min-h-[40px]'} rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 flex items-start cursor-pointer transition-colors group select-none`}
                                     >
                                         <div
                                             role="checkbox"
@@ -2361,25 +2515,27 @@ export default function Register() {
                                 </div>
 
                                 {/* Bottom Action Bar */}
-                                <div className={`${isNativeAndroid() ? 'flex-row items-center justify-between gap-2 pt-2 mt-2 static mx-0 mb-0 px-0 pb-0 bg-transparent' : 'flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 pt-3 lg:pt-2.5 mt-2.5 lg:mt-2 sticky sm:static bottom-0 -mx-3.5 sm:mx-0 -mb-3.5 sm:mb-0 px-3.5 sm:px-0 pb-safe sm:pb-0 bg-white/95 dark:bg-slate-900/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none'} flex border-t border-slate-200 dark:border-slate-800 z-10`}>
-                                    <Link
-                                        to="/login"
-                                        className={`${isNativeAndroid() ? 'w-11 px-0' : 'px-3 py-1.5 text-sm sm:text-base lg:text-[14px]'} inline-flex items-center justify-center gap-1.5 min-h-[44px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group text-center`}
-                                    >
-                                        <ArrowLeft size={16} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
-                                        <span className={isNativeAndroid() ? 'sr-only' : ''}>Back to Sign In</span>
-                                    </Link>
+                                <div className={`${isMobileAppLayout ? 'flex-row items-center mt-auto pt-3 static mx-0 mb-0 px-0 pb-0 bg-transparent border-0' : 'flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 pt-3 lg:pt-2.5 mt-2.5 lg:mt-2 sticky sm:static bottom-0 -mx-3.5 sm:mx-0 -mb-3.5 sm:mb-0 px-3.5 sm:px-0 pb-safe sm:pb-0 bg-white/95 dark:bg-slate-900/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-t border-slate-200 dark:border-slate-800'} flex z-10`}>
+                                    {!isMobileAppLayout && (
+                                        <Link
+                                            to="/login"
+                                            className="px-3 py-1.5 text-sm sm:text-base lg:text-[14px] inline-flex items-center justify-center gap-1.5 min-h-[44px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group text-center"
+                                        >
+                                            <ArrowLeft size={16} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
+                                            <span>Back to Sign In</span>
+                                        </Link>
+                                    )}
                                     <button
                                         type="button"
                                         disabled={!formData.selectedIdType || !agreedToTerms}
                                         onClick={() => setStep(2)}
-                                        className={`${isNativeAndroid() ? 'flex-1 min-w-0 h-[44px] min-h-[44px] px-4 text-sm' : 'w-full sm:w-auto sm:min-w-[300px] lg:min-w-[280px] min-h-[48px] sm:min-h-[52px] lg:min-h-[44px] h-[48px] sm:h-[52px] lg:h-[44px] py-2 px-5 sm:px-6 text-sm sm:text-base lg:text-[14.5px]'} bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.99] text-white rounded-xl font-heading font-bold tracking-normal transition-all shadow-md hover:shadow-lg hover:shadow-orange-500/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer`}
+                                        className={`${isMobileAppLayout ? 'w-full h-[50px] min-h-[50px] px-5 text-[15px] rounded-full' : 'w-full sm:w-auto sm:min-w-[300px] lg:min-w-[280px] min-h-[48px] sm:min-h-[52px] lg:min-h-[44px] h-[48px] sm:h-[52px] lg:h-[44px] py-2 px-5 sm:px-6 text-sm sm:text-base lg:text-[14.5px] rounded-xl'} bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.99] text-white font-heading font-bold tracking-normal transition-all shadow-md hover:shadow-lg hover:shadow-orange-500/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer`}
                                         aria-disabled={!formData.selectedIdType || !agreedToTerms}
                                     >
                                         <span className="truncate">
                                             {!selectedIdTypeObj
                                                 ? 'Select an ID to continue'
-                                                : isNativeAndroid() ? 'Continue' : `Continue with ${selectedIdTypeObj.shortName}`}
+                                                : isMobileAppLayout ? 'Continue' : `Continue with ${selectedIdTypeObj.shortName}`}
                                         </span>
                                         <ArrowRight size={17} className="shrink-0" />
                                     </button>

@@ -1,5 +1,5 @@
 import { isNativeAndroid } from '../utils/appContext';
-import NativeAppHeader from '../components/mobile/NativeAppHeader';
+import NativeAppHeader, { NativeLanguagePicker } from '../components/mobile/NativeAppHeader';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import {
     User, Shield, Eye, EyeOff, ChevronRight,
     Activity, Mail, ArrowLeft, CheckCircle, Lock,
-    MapPinned, Clock, Clipboard, HardHat, Check, AlertCircle, Home, UserX,
+    MapPinned, Clock, Clipboard, HardHat, Check, AlertCircle, Home, UserX, UserPlus, LogIn,
     KeyRound, Smartphone, ShieldAlert
 } from 'lucide-react';
 import Branding from '../components/Branding';
@@ -24,6 +24,7 @@ import NativeCaptcha from '../components/mobile/NativeCaptcha';
 import { isInstalledApp } from '../utils/appContext';
 import PulsoBottomScrim from '../components/mobile/PulsoBottomScrim';
 import '../index.css';
+import './Login.css';
 
 /**
  * GoogleSignInButton
@@ -34,7 +35,7 @@ import '../index.css';
  * Forgot Password or other view states.
  * ─────────────────────────────────────────────────────────────────────────────
  */
-function GoogleSignInButton({ isDark, onSignIn, clientId }) {
+function GoogleSignInButton({ isDark, onSignIn, clientId, pill = false, locale = 'en' }) {
     const containerRef = useRef(null);
     const hasRenderedRef = useRef(false);
 
@@ -56,10 +57,10 @@ function GoogleSignInButton({ isDark, onSignIn, clientId }) {
                     cancel_on_tap_outside: true,
                 });
 
-                // Measure container width reliably
-                const measured = containerRef.current.offsetWidth || containerRef.current.getBoundingClientRect().width;
-                const fallbackWidth = Math.min(Math.max(window.innerWidth - 80, 280), 384);
-                const targetWidth = Math.min(Math.max(Math.floor(measured > 220 ? measured : fallbackWidth), 200), 400);
+                // Measure container width reliably and slightly over-size so clip-path removes GIS's internal border cleanly
+                const measured = containerRef.current.clientWidth || containerRef.current.getBoundingClientRect().width;
+                const fallbackWidth = Math.min(Math.max(window.innerWidth - 64, 260), 396);
+                const targetWidth = Math.min(Math.max(Math.ceil((measured > 200 ? measured : fallbackWidth) + 8), 200), 400);
 
                 // Use Google's standard light (outline) theme
                 const currentTheme = 'outline';
@@ -75,6 +76,7 @@ function GoogleSignInButton({ isDark, onSignIn, clientId }) {
                     shape: 'rectangular',
                     logo_alignment: 'center',
                     width: targetWidth,
+                    locale,
                 });
 
                 hasRenderedRef.current = true;
@@ -126,15 +128,15 @@ function GoogleSignInButton({ isDark, onSignIn, clientId }) {
             clearTimeout(renderTimer);
             if (resizeObserver) resizeObserver.disconnect();
         };
-    }, [isDark, clientId, onSignIn]);
+    }, [isDark, clientId, onSignIn, pill, locale]);
 
     return (
-        <div className="w-full flex items-center justify-center min-h-[44px]">
+        <div className={`${pill ? 'pulso-login-google-shell--app' : 'pulso-login-google-shell'} w-full flex items-center justify-center bg-white border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600`}>
             <div 
                 ref={containerRef} 
                 id="google-signin-btn-container"
-                className="w-full min-h-[44px] block flex justify-center [&>div]:!w-full [&>div]:!max-w-full [&_iframe]:!w-full [&_iframe]:!max-w-full [&_iframe]:!mx-auto" 
-                style={{ width: '100%', minHeight: '44px' }}
+                className="w-full h-full flex items-center justify-center [&>div]:!w-full [&>div]:!max-w-full [&_iframe]:!w-full [&_iframe]:!max-w-full [&_iframe]:!mx-auto" 
+                style={{ width: '100%' }}
             />
         </div>
     );
@@ -240,10 +242,18 @@ export default function Login() {
         const { to, state } = residentSignInDestination(guestClaimFromLocation(location), returnTo);
         navigate(to, { replace: true, state });
     }, [location, navigate]);
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const nativeAndroid = isNativeAndroid();
     const [legalModal, setLegalModal]     = useState({ isOpen: false, tab: 'privacy' });
-    const [email, setEmail]               = useState(location.state?.email || '');
+    const [rememberMe, setRememberMe]     = useState(() => {
+        if (typeof window === 'undefined') return true;
+        return Boolean(localStorage.getItem('pulso_remembered_login'));
+    });
+    const [email, setEmail]               = useState(() => {
+        if (location.state?.email) return location.state.email;
+        if (typeof window !== 'undefined') return localStorage.getItem('pulso_remembered_login') || '';
+        return '';
+    });
     const [password, setPassword]         = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError]               = useState('');
@@ -296,6 +306,33 @@ export default function Login() {
     }, [theme]);
 
     const isApp = isInstalledApp();
+    const [isMobileViewport, setIsMobileViewport] = useState(() =>
+        typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const mq = window.matchMedia('(max-width: 1023px)');
+        const onChange = (e) => setIsMobileViewport(e.matches);
+        setIsMobileViewport(mq.matches);
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
+
+    const isMobileAppLayout = nativeAndroid || isApp || isMobileViewport;
+
+    // Prevent 1px white subpixel edge seam on mobile sheet layout on fractional DPI displays
+    useEffect(() => {
+        if (typeof document === 'undefined' || !isMobileAppLayout) return undefined;
+        const prevHtmlBg = document.documentElement.style.backgroundColor;
+        const prevBodyBg = document.body.style.backgroundColor;
+        document.documentElement.style.backgroundColor = '#081B2E';
+        document.body.style.backgroundColor = '#081B2E';
+        return () => {
+            document.documentElement.style.backgroundColor = prevHtmlBg;
+            document.body.style.backgroundColor = prevBodyBg;
+        };
+    }, [isMobileAppLayout]);
 
     // Reset reCAPTCHA verification on theme change to prevent submitting an invalidated token
     const prevThemeStateRef = useRef(isDark);
@@ -450,6 +487,13 @@ export default function Login() {
         }
 
         try {
+            if (typeof window !== 'undefined') {
+                if (rememberMe && email.trim()) {
+                    localStorage.setItem('pulso_remembered_login', email.trim());
+                } else {
+                    localStorage.removeItem('pulso_remembered_login');
+                }
+            }
             const formData = new URLSearchParams();
             formData.append('username', email);
             formData.append('password', password);
@@ -861,71 +905,223 @@ export default function Login() {
     return (
         <div
             style={isApp ? {
-                backgroundColor: isDark ? '#020617' : '#f1f5f9',
+                backgroundColor: '#081B2E',
                 transition: 'background-color 150ms ease, color 150ms ease'
             } : undefined}
-            className={`relative min-h-screen min-h-[100dvh] w-full text-slate-900 dark:text-white transition-colors duration-300 flex flex-col justify-between overflow-x-hidden ${
-                isApp
-                    ? ''
-                    : 'bg-gradient-to-b from-white via-[#fffbf9] to-[#fff7f0]/40 dark:from-[#070a12] dark:via-[#090e1a] dark:to-[#070a12]'
+            className={`relative min-h-screen min-h-[100dvh] w-full text-slate-900 dark:text-white transition-colors duration-200 flex flex-col justify-between overflow-x-hidden ${
+                isMobileAppLayout ? 'bg-[#081B2E]' : 'pulso-login-page'
             }`}
         >
-            {/* Clean background */}
+            {/* ── Mobile / APK Top Controls (Back Arrow + Language Dropdown + Appearance Toggle) ───────────── */}
+            {isMobileAppLayout && (
+                <>
+                    <Link
+                        to={nativeAndroid ? '/' : '/resident-home'}
+                        aria-label="Back to home"
+                        title="Back to home"
+                        className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-white backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
+                    >
+                        <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
+                    </Link>
+                    <div className="absolute right-4 sm:right-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 flex items-center gap-1.5">
+                        <div className="pulso-banner-language">
+                            <NativeLanguagePicker />
+                        </div>
+                        <div className="pulso-banner-theme-toggle">
+                            <ThemeToggle singleIcon />
+                        </div>
+                    </div>
+                </>
+            )}
 
-            {/* ── Top Header: Logo on top-left & Home Section ───────────── */}
-            {nativeAndroid ? <NativeAppHeader appearance="hero" transparent /> : (
-              <header className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 w-full flex justify-between items-center">
+            {/* ── Unified Civic Hero Banner (Bonifacio Monument Backdrop + PULSO Wordmark) ───────────── */}
+            {isMobileAppLayout && (
+                <div className="relative z-10 w-full flex-1 min-h-[175px] sm:min-h-[195px] flex flex-col justify-center overflow-hidden bg-[#081B2E] px-6 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+3.5rem)] pb-10 text-center text-white">
+                    <img
+                        src="/resident-hero/native-bonifacio-monument.webp"
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 w-full h-full max-w-none scale-[1.02] object-cover object-center opacity-50 select-none"
+                    />
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081B2E]/55 via-[#0B2540]/65 to-[#081B2E]/92"
+                    />
+                    <div className="relative z-10 flex flex-col items-center">
+                        {/* PULSO Wordmark with Pin-Heartbeat Icon as "O" + Curved Orange Swoosh */}
+                        <div className="inline-flex flex-col items-center" aria-label="PULSO">
+                            <div className="text-[42px] leading-[0.9] tracking-[-0.03em] font-heading font-black text-white inline-flex items-center select-none">
+                                <span>PULS</span>
+                                <span className="sr-only">O</span>
+                                <svg
+                                    viewBox="0 0 88 104"
+                                    fill="none"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    aria-hidden="true"
+                                    className="h-[0.92em] w-auto ml-[0.03em] translate-y-[0.05em] shrink-0"
+                                >
+                                    <defs>
+                                        <linearGradient id="pulsoAppPinGrad" x1="16" y1="8" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stopColor="#ff7b00" />
+                                            <stop offset="100%" stopColor="#f25c00" />
+                                        </linearGradient>
+                                    </defs>
+                                    <path
+                                        d="M44 4C21.9 4 4 21.9 4 44C4 69.8 34.4 95.6 41.9 101.6C43.1 102.6 44.9 102.6 46.1 101.6C53.6 95.6 84 69.8 84 44C84 21.9 66.1 4 44 4Z"
+                                        fill="url(#pulsoAppPinGrad)"
+                                    />
+                                    <circle cx="44" cy="42" r="20.5" fill="#ffffff" />
+                                    <path
+                                        d="M27.5 42H33.5L37.5 30.5L42.8 53.5L47.5 36.5L51 45L54.2 42H60.5"
+                                        stroke="#ff6b00"
+                                        strokeWidth="4.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </div>
+                            <svg
+                                viewBox="0 0 360 22"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                                aria-hidden="true"
+                                className="w-[155px] h-auto mt-1"
+                            >
+                                <path
+                                    d="M4 18C74 7 244 10 356 4C266 15 96 15 4 18Z"
+                                    fill="#ff6b00"
+                                />
+                            </svg>
+                        </div>
+
+                        <h1 className="mt-3 text-[26px] font-heading font-black tracking-tight text-white leading-tight">
+                            {view === 'login' ? 'Welcome Back' : view === 'forgot' ? 'Reset Password' : 'Verify Account'}
+                        </h1>
+                        <p className="mt-1 text-[13px] text-slate-200/85 max-w-[260px] leading-relaxed">
+                            {view === 'login'
+                                ? 'Fill out the information below in order to access your account.'
+                                : view === 'forgot'
+                                    ? 'Recover access to your registered PULSO resident account.'
+                                    : 'Complete your security verification to continue.'}
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Top Header: Logo on top-left & Home Section (Web only; hidden on native Android APK) ───────────── */}
+            {isMobileAppLayout ? null : (
+              <header className="pulso-login-header pulso-login-container relative z-20 px-4 sm:px-8 lg:px-12 xl:px-16 pt-3 pb-1 sm:pt-3.5 sm:pb-1 flex flex-wrap justify-between items-center gap-3 shrink-0">
                 {/* Logo on top-left linking to home */}
                 <Link
                     to="/resident-home"
-                    className="flex items-center gap-2 group transition-opacity hover:opacity-90 cursor-pointer"
+                    className="pulso-login-link-focus inline-flex items-center gap-2 min-h-[44px] rounded-xl group transition-opacity duration-150 hover:opacity-90 cursor-pointer"
                     title="Caloocan City PULSO Home"
                 >
                     <Branding size="h-9 w-9 sm:h-10 sm:w-10" />
                 </Link>
 
                 {/* Right side: Theme Toggle & Home Navigation */}
-                <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
                     <ThemeToggle />
                     <Link
                         to="/resident-home"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-800/85 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-[#ff6b00] dark:hover:text-[#ff6b00] border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                        className="pulso-login-home-btn pulso-login-link-focus inline-flex items-center justify-center gap-1.5 w-10 px-0 sm:w-auto sm:px-3.5 bg-white dark:bg-slate-800/90 hover:bg-slate-50 dark:hover:bg-slate-700/90 text-slate-700 dark:text-slate-200 hover:text-[#ff6b00] dark:hover:text-[#ff6b00] border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors duration-150 cursor-pointer"
                         title="Return to Home Section"
                     >
-                        <Home size={14} className="text-[#ff6b00]" />
+                        <Home size={15} className="text-[#ff6b00] shrink-0" />
                         <span className="hidden sm:inline">Home</span>
                     </Link>
                 </div>
             </header>
             )}
 
-            {/* ── Main Content Grid (60/40 Ratio in max-w-7xl on Desktop, Hero hidden on Mobile) ───────────── */}
-            <main className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-6 lg:py-12 flex-1 flex items-center justify-center">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center w-full">
+            {/* ── Main Content Grid (55/45 Desktop Grid, Rounded Bottom Sheet on Mobile/APK) ───────────── */}
+            <main className={isMobileAppLayout
+                ? 'relative z-20 -mt-7 shrink-0 w-full bg-white dark:bg-[#0D1829] rounded-t-[32px] px-6 pt-6 pb-[calc(var(--pulso-safe-bottom,env(safe-area-inset-bottom,12px))+1.25rem)] flex flex-col'
+                : 'pulso-login-container relative z-10 px-4 sm:px-8 lg:px-12 xl:px-16 py-4 sm:py-6 lg:py-2 flex-1 flex items-center justify-center'
+            }>
+                <div className={isMobileAppLayout ? 'w-full max-w-[396px] mx-auto flex flex-col' : 'pulso-login-grid'}>
                     
-                    {/* Left Column: Hero & System Context (60% / 7 cols) — Hidden on mobile/tablet (< lg), visible on desktop */}
-                    <div className="hidden lg:flex lg:col-span-7 flex-col items-start text-left w-full">
+                    {/* Left Column: PULSO Wordmark Hero & System Context (Desktop only) */}
+                    {!isMobileAppLayout && (
+                    <div className="pulso-login-hero flex flex-col items-start">
                         
-                        {/* Main Display Heading */}
-                        <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-[52px] text-slate-900 dark:text-white uppercase leading-[1.12] mb-4 tracking-tight">
-                            PUBLIC WORKS <br className="hidden sm:inline" />
-                            <span className="text-[#ff6b00]">MONITORING &amp; REPAIR</span> PORTAL
+                        {/* PULSO Wordmark with PULSO Logo Pin Icon as the letter "O" + curved orange underline */}
+                        <div className="inline-flex flex-col items-center lg:items-start mb-0 md:mb-4 lg:mb-5">
+                            <div
+                                className="pulso-login-hero-wordmark font-heading font-black text-slate-900 dark:text-white inline-flex items-center select-none"
+                                aria-label="PULSO"
+                            >
+                                <span>PULS</span>
+                                <span className="sr-only">O</span>
+                                <svg
+                                    viewBox="0 0 88 104"
+                                    fill="none"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    aria-hidden="true"
+                                    className="pulso-login-hero-pin ml-[0.03em] shrink-0"
+                                >
+                                    <defs>
+                                        <linearGradient id="pulsoHeroPinGrad" x1="16" y1="8" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stopColor="#ff7b00" />
+                                            <stop offset="100%" stopColor="#f25c00" />
+                                        </linearGradient>
+                                    </defs>
+                                    {/* PULSO Orange Location Pin */}
+                                    <path
+                                        d="M44 4C21.9 4 4 21.9 4 44C4 69.8 34.4 95.6 41.9 101.6C43.1 102.6 44.9 102.6 46.1 101.6C53.6 95.6 84 69.8 84 44C84 21.9 66.1 4 44 4Z"
+                                        fill="url(#pulsoHeroPinGrad)"
+                                    />
+                                    {/* Inner White Circle */}
+                                    <circle cx="44" cy="42" r="20.5" fill="#ffffff" />
+                                    {/* PULSO Heartbeat Pulse Line */}
+                                    <path
+                                        d="M27.5 42H33.5L37.5 30.5L42.8 53.5L47.5 36.5L51 45L54.2 42H60.5"
+                                        stroke="#ff6b00"
+                                        strokeWidth="4.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </div>
+                            {/* Curved Orange Swoosh Underline */}
+                            <svg
+                                viewBox="0 0 360 22"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                                aria-hidden="true"
+                                className="w-full max-w-[340px] lg:max-w-[480px] xl:max-w-[540px] h-auto mt-1.5 lg:mt-2"
+                            >
+                                <path
+                                    d="M4 18C74 7 244 10 356 4C266 15 96 15 4 18Z"
+                                    fill="#ff6b00"
+                                />
+                            </svg>
+                        </div>
+
+                        {/* Main Display Subheading (Hidden on compact mobile so sign-in fits on one screen) */}
+                        <h1 className="hidden md:block pulso-login-hero-title font-heading font-extrabold text-slate-900 dark:text-white mb-3.5 sm:mb-4">
+                            Public Updates and <br />
+                            <span className="text-[#ff6b00]">Local Services</span> Optimization
                         </h1>
 
-                        {/* Plain-Language Subtitle */}
-                        <p className="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 font-normal leading-relaxed mb-6 max-w-xl">
-                            Access your resident dashboard to report municipal infrastructure hazards, track field crew dispatches in real-time, and view verified repair updates across North and South Caloocan.
+                        {/* Plain-Language Tagline */}
+                        <p className="pulso-login-hero-copy text-slate-600 dark:text-slate-300 font-normal">
+                            Report. Track. Get Updates.<br />
+                            A more responsive Caloocan for everyone.
                         </p>
                     </div>
+                    )}
 
-                    {/* Right Column: Structured Auth Container (40% / 5 cols on desktop, full-width centered on mobile) */}
-                    <div className="w-full lg:col-span-5 flex justify-center lg:justify-end">
-                        <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-                            
-
+                    {/* Right Column: Structured Auth Container (~45% on Desktop, Full Sheet Body on Mobile APK) */}
+                    <div className={isMobileAppLayout ? 'w-full flex-1 flex flex-col' : 'pulso-login-card-wrap'}>
+                        <div className={isMobileAppLayout
+                            ? 'w-full flex-1 flex flex-col bg-transparent border-0'
+                            : 'pulso-login-card overflow-hidden bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800'
+                        }>
 
                             {/* Card Body Area */}
-                            <div className="p-6 sm:p-8">
+                            <div className={isMobileAppLayout ? 'w-full flex-1 flex flex-col' : 'p-4 sm:p-6 lg:px-8 lg:py-7'}>
                                 <AnimatePresence mode="wait">
                                     {view === 'login' ? (
                                         /* ── 1. Login Form ────────────────────────────── */
@@ -934,36 +1130,46 @@ export default function Login() {
                                             initial={{ opacity: 0, y: 8 }}
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -8 }}
-                                            transition={{ duration: 0.2 }}
+                                            transition={{ duration: 0.18 }}
+                                            className={isMobileAppLayout ? 'flex-1 flex flex-col' : ''}
                                         >
-                                            <div className="mb-5 text-left">
-                                                <h2 className="text-xl sm:text-2xl font-heading font-black text-slate-900 dark:text-white tracking-tight">
-                                                    Resident Portal Sign In
-                                                </h2>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                                    Sign in with your registered mobile number or email address.
-                                                </p>
-                                            </div>
+                                            {!isMobileAppLayout && (
+                                                <div className="mb-4 sm:mb-5 text-left space-y-0.5 sm:space-y-1">
+                                                    <h2 className="text-xl sm:text-[28px] font-heading font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+                                                        Welcome Back!
+                                                    </h2>
+                                                    <p className="text-[13px] sm:text-sm text-slate-500 dark:text-slate-400">
+                                                        Sign in to your registered account.
+                                                    </p>
+                                                </div>
+                                            )}
 
                                             {/* Error Alert */}
                                             {error && (
-                                                <div className="mb-5 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2.5">
+                                                <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2.5">
                                                     <AlertCircle size={15} className="text-red-500 shrink-0" />
                                                     <span>{error}</span>
                                                 </div>
                                             )}
 
-                                            <form onSubmit={handleLogin} className="space-y-4">
+                                            <form onSubmit={handleLogin} className={isMobileAppLayout ? 'space-y-4' : 'space-y-3 sm:space-y-3.5'}>
                                                     {/* Email / Mobile */}
-                                                    <div className="space-y-1.5 text-left">
-                                                        <label className="block text-[11px] font-mono-data font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                                            Mobile Number or Email
+                                                    <div className="text-left">
+                                                        <label
+                                                            htmlFor="login-mobile-or-email"
+                                                            className={isMobileAppLayout
+                                                                ? 'block text-[13px] font-heading font-bold text-slate-800 dark:text-slate-200 mb-1.5'
+                                                                : 'sr-only'
+                                                            }
+                                                        >
+                                                            {isMobileAppLayout ? 'Email or Mobile' : 'Mobile Number or Email'}
                                                         </label>
                                                         <div className="relative">
-                                                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                                                <User size={16} />
+                                                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
+                                                                {isMobileAppLayout ? <Mail size={18} strokeWidth={1.9} /> : <User size={20} strokeWidth={2} />}
                                                             </div>
                                                             <input
+                                                                id="login-mobile-or-email"
                                                                 type="text"
                                                                 value={email}
                                                                 onChange={(e) => setEmail(e.target.value)}
@@ -975,8 +1181,12 @@ export default function Login() {
                                                                         }
                                                                     }
                                                                 }}
-                                                                className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-[11px] sm:text-xs rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff6b00] block pl-10 pr-3.5 py-3 transition-all"
-                                                                placeholder="09XXXXXXXXX or juan@email.com"
+                                                                className={`pulso-login-input w-full ${
+                                                                    isMobileAppLayout
+                                                                        ? 'pulso-login-input--app bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80'
+                                                                        : 'bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700'
+                                                                } text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 block`}
+                                                                placeholder={isMobileAppLayout ? 'Enter your email or mobile' : 'Mobile Number or Email'}
                                                                 required
                                                                 autoComplete="username"
                                                             />
@@ -984,24 +1194,22 @@ export default function Login() {
                                                     </div>
 
                                                     {/* Password */}
-                                                    <div className="space-y-1.5 text-left">
-                                                        <div className="flex justify-between items-center">
-                                                            <label className="block text-[11px] font-mono-data font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                                                                Password
-                                                            </label>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => { setView('forgot'); setError(''); }}
-                                                                className="text-[11px] font-semibold text-[#ff6b00] hover:text-[#e65c00] transition-colors cursor-pointer"
-                                                            >
-                                                                Forgot Password?
-                                                            </button>
-                                                        </div>
+                                                    <div className="text-left">
+                                                        <label
+                                                            htmlFor="login-password-input"
+                                                            className={isMobileAppLayout
+                                                                ? 'block text-[13px] font-heading font-bold text-slate-800 dark:text-slate-200 mb-1.5'
+                                                                : 'sr-only'
+                                                            }
+                                                        >
+                                                            Password
+                                                        </label>
                                                         <div className="relative">
-                                                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                                                <Lock size={16} />
+                                                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
+                                                                <Lock size={18} strokeWidth={1.9} />
                                                             </div>
                                                             <input
+                                                                id="login-password-input"
                                                                 ref={passwordInputRef}
                                                                 type={showPassword ? 'text' : 'password'}
                                                                 value={password}
@@ -1012,18 +1220,50 @@ export default function Login() {
                                                                         handleLogin(e);
                                                                     }
                                                                 }}
-                                                                className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-600 dark:placeholder:text-slate-300 placeholder:opacity-100 text-xs sm:text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#ff6b00] block pl-10 pr-10 py-3 transition-all"
-                                                                placeholder="Enter password"
+                                                                className={`pulso-login-input pulso-login-input--with-action w-full ${
+                                                                    isMobileAppLayout
+                                                                        ? 'pulso-login-input--app bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80'
+                                                                        : 'bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700'
+                                                                } text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 placeholder:opacity-100 block`}
+                                                                placeholder={isMobileAppLayout ? 'Enter your Password' : 'Enter password'}
                                                                 required
                                                                 autoComplete="current-password"
                                                             />
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setShowPassword(!showPassword)}
-                                                                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-[#ff6b00] transition-colors cursor-pointer"
+                                                                className="pulso-login-link-focus absolute inset-y-0 right-0 min-w-[44px] flex items-center justify-center text-slate-500 hover:text-[#ff6b00] transition-colors duration-150 cursor-pointer rounded-r-xl"
                                                                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                                                             >
-                                                                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                                                {showPassword ? <Eye size={19} /> : <EyeOff size={19} />}
+                                                            </button>
+                                                        </div>
+                                                        <div className={`flex items-center ${isMobileAppLayout ? 'justify-between mt-2.5' : 'justify-end mt-1'}`}>
+                                                            {isMobileAppLayout && (
+                                                                <label className="inline-flex items-center gap-2.5 min-h-[44px] -my-2 text-[13px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                                                                    <span className="relative inline-flex items-center justify-center">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={rememberMe}
+                                                                            onChange={(e) => setRememberMe(e.target.checked)}
+                                                                            className="peer appearance-none w-[19px] h-[19px] rounded-[6px] bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/80 checked:bg-[#ff6b00] checked:border-[#ff6b00] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]/40"
+                                                                        />
+                                                                        <Check
+                                                                            size={12}
+                                                                            strokeWidth={3}
+                                                                            aria-hidden="true"
+                                                                            className="pointer-events-none absolute text-white opacity-0 peer-checked:opacity-100 transition-opacity"
+                                                                        />
+                                                                    </span>
+                                                                    <span>Remember me</span>
+                                                                </label>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => { setView('forgot'); setError(''); }}
+                                                                className={`pulso-login-link-focus ${isMobileAppLayout ? 'min-h-[44px] -my-2 text-[13px]' : 'min-h-[32px] text-xs'} px-1 inline-flex items-center font-semibold text-[#ff6b00] hover:text-[#e65c00] hover:underline transition-colors duration-150 cursor-pointer rounded-md`}
+                                                            >
+                                                                Forgot Password?
                                                             </button>
                                                         </div>
                                                     </div>
@@ -1035,7 +1275,7 @@ export default function Login() {
                                                                 initial={{ opacity: 0, height: 0 }}
                                                                 animate={{ opacity: 1, height: 'auto' }}
                                                                 exit={{ opacity: 0, height: 0 }}
-                                                                transition={{ duration: 0.25, ease: 'easeOut' }}
+                                                                transition={{ duration: 0.2, ease: 'easeOut' }}
                                                                 className="flex flex-col items-center justify-center gap-2 w-full py-1 overflow-hidden"
                                                             >
                                                                 <div className="p-1 rounded-2xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/80 shadow-xs inline-flex justify-center items-center scale-90 sm:scale-95 origin-center transition-colors">
@@ -1065,54 +1305,67 @@ export default function Login() {
                                                     <button
                                                         type="submit"
                                                         disabled={loading}
-                                                        className="w-full bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.99] text-white py-3.5 px-4 rounded-xl font-heading font-bold text-sm tracking-wide transition-all shadow-md hover:shadow-lg hover:shadow-orange-500/25 min-h-[48px] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
+                                                        className={`pulso-login-submit ${isMobileAppLayout ? 'pulso-login-submit--app mt-1' : ''} w-full bg-[#ff6b00] hover:bg-[#e65c00] active:bg-[#d45500] text-white px-4 font-heading font-bold text-[15px] tracking-wide flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
                                                     >
                                                         {loading ? (
                                                             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                                        ) : isMobileAppLayout ? (
+                                                            <span>Login</span>
                                                         ) : (
                                                             <>
+                                                                <LogIn size={18} strokeWidth={2.25} />
                                                                 <span>Sign In to Portal</span>
-                                                                <ChevronRight size={16} />
+                                                                <ChevronRight size={17} strokeWidth={2.25} />
                                                             </>
                                                         )}
                                                     </button>
                                                 </form>
 
-                                                {/* Divider: — or continue with — */}
-                                                <div className="relative my-4 flex items-center justify-center">
-                                                    <div className="absolute inset-0 flex items-center">
-                                                        <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-                                                    </div>
-                                                    <div className="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-mono-data font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                                                        — or continue with —
-                                                    </div>
+                                                {/* Divider: single hairline on each side */}
+                                                <div className={`${isMobileAppLayout ? 'my-5' : 'my-3.5'} flex items-center gap-3`}>
+                                                    <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
+                                                    <span className={`${isMobileAppLayout ? 'text-xs font-medium normal-case tracking-normal' : 'text-[11px] font-heading font-bold uppercase tracking-[0.06em]'} text-slate-500 dark:text-slate-400`}>
+                                                        {isMobileAppLayout ? 'Or continue with' : 'or continue with'}
+                                                    </span>
+                                                    <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
                                                 </div>
 
-                                                {/* Official Google Sign-In Button (Self-contained, reliably mounted with fresh ref on view return) */}
-                                                <GoogleSignInButton 
-                                                    isDark={isDark} 
-                                                    onSignIn={handleGoogleSignIn} 
-                                                    clientId={GOOGLE_CLIENT_ID} 
-                                                />
+                                                {/* Secondary Auth Actions: Matching clean outline/pill buttons */}
+                                                <div className={isMobileAppLayout ? 'space-y-3' : 'space-y-2.5'}>
+                                                    {/* Official Google Sign-In Button (Self-contained, reliably mounted with fresh ref on view return) */}
+                                                    <GoogleSignInButton 
+                                                        isDark={isDark} 
+                                                        onSignIn={handleGoogleSignIn} 
+                                                        clientId={GOOGLE_CLIENT_ID}
+                                                        pill={isMobileAppLayout}
+                                                        locale={i18n.language?.startsWith('tl') ? 'fil' : 'en'}
+                                                    />
 
-                                                {/* Continue as Guest Button (Secondary Action) */}
-                                                <div className="mt-2.5">
+                                                    {/* Continue as Guest Button (Secondary Action) */}
                                                     <Link
                                                         to="/report?source=guest"
                                                         state={{ startAtStepOne: true }}
-                                                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-650 bg-slate-50/70 hover:bg-slate-100/80 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-all shadow-2xs hover:shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00]"
+                                                        className={`pulso-login-secondary-btn ${isMobileAppLayout ? 'pulso-login-secondary-btn--app' : ''} w-full flex items-center justify-center gap-2.5 px-4 ${
+                                                            isMobileAppLayout
+                                                                ? 'border border-slate-200 dark:border-slate-700/80 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800'
+                                                                : 'border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/80'
+                                                        } text-slate-800 dark:text-slate-100 text-sm font-bold cursor-pointer`}
                                                         title="File a report immediately without creating an account"
                                                     >
-                                                        <UserX size={15} className="text-slate-500 dark:text-slate-400" />
+                                                        <UserPlus size={17} className="text-slate-800 dark:text-slate-200 shrink-0" />
                                                         <span>Continue as Guest</span>
                                                     </Link>
                                                 </div>
 
-                                                <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-                                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                        {nativeAndroid ? t('login.noAccount') : 'Need to file an urgent hazard report right away?'}{' '}
-                                                        <Link to="/register" state={{ claim, email }} className="text-[#ff6b00] font-bold hover:underline cursor-pointer">
-                                                            {nativeAndroid ? t('nativeAndroid.home.createAccount') : 'Register as resident'}
+                                                <div className={`${isMobileAppLayout ? 'pt-5 mt-2 border-0' : 'pt-4 mt-4 border-t border-slate-200/70 dark:border-slate-800'} text-center`}>
+                                                    <p className={`pulso-login-footer-text ${isMobileAppLayout ? 'text-[13px]' : 'text-xs'} text-slate-600 dark:text-slate-400 leading-relaxed`}>
+                                                        Need to file an urgent hazard report right away?{' '}
+                                                        <Link
+                                                            to="/register"
+                                                            state={{ claim, email }}
+                                                            className="pulso-login-link-focus inline-flex items-center min-h-[36px] -my-2 text-[#ff6b00] font-bold underline underline-offset-2 hover:text-[#e65c00] cursor-pointer whitespace-nowrap rounded-md px-0.5"
+                                                        >
+                                                            Register as resident
                                                         </Link>
                                                     </p>
                                                 </div>

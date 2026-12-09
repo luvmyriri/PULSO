@@ -1550,13 +1550,13 @@ const ResidentModals = ({
                                 </div>
 
                                 {/* Maynilad Water Emergency Hotline */}
-                                <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs hover:border-blue-300 dark:hover:border-blue-800/60 transition-all flex flex-col justify-between">
+                                <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs hover:border-[#93c5fd] dark:hover:border-[#1d4ed8]/60 transition-all flex flex-col justify-between">
                                     <div>
                                         <div className="flex items-center justify-between gap-2 mb-2">
-                                            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                            <div className="w-8 h-8 rounded-xl bg-[#eff6ff] dark:bg-[#1e3a8a]/35 text-[#2563eb] dark:text-[#60a5fa] flex items-center justify-center shrink-0">
                                                 <Droplets size={16} strokeWidth={2.2} />
                                             </div>
-                                            <span className="px-2 py-0.5 rounded-full bg-blue-100/80 dark:bg-blue-950/60 text-[10px] font-mono font-bold text-blue-700 dark:text-blue-300">
+                                            <span className="px-2 py-0.5 rounded-full bg-[#dbeafe] dark:bg-[#1e3a8a]/50 text-[10px] font-mono font-bold text-[#1d4ed8] dark:text-[#93c5fd]">
                                                 Water Supply
                                             </span>
                                         </div>
@@ -1573,7 +1573,7 @@ const ResidentModals = ({
                                         </span>
                                         <a
                                             href="tel:1626"
-                                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                                            className="px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
                                         >
                                             <PhoneCall size={12} />
                                             <span>Call</span>

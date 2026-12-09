@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUpCircle,
+  CheckCircle2,
+  Download,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
 import { App } from '@capacitor/app';
 import { registerPlugin } from '@capacitor/core';
 import { API_BASE_URL } from '../../utils/apiBase';
@@ -58,27 +66,129 @@ export function UpdateSheet({ onDismiss }) {
     finally { setOpening(false); }
   }
 
-  return <NativeBottomSheet title={text(state === 'confirm' ? 'confirmTitle' : 'title')} description={text(state === 'confirm' ? 'confirmDescription' : 'description')}
-    closeLabel={text('close')} onDismiss={onDismiss}>
-    <div className="native-app-update">
-      {installed && <p className="native-app-update__version">{t('nativeAndroid.appUpdate.installed', { version: installed.version, build: installed.build })}</p>}
-      <p role="status" aria-live="polite">{text(state)}</p>
-      {release && ['available', 'downloadOpened', 'confirm'].includes(state) && <p className="native-app-update__version">
-        {t('nativeAndroid.appUpdate.latest', { version: release.versionName, build: release.versionCode })}
-      </p>}
-      {downloadError && <p role="alert">{text('downloadError')}</p>}
-      {(state === 'available' || state === 'downloadOpened') && <button ref={downloadRef} type="button" className="native-app-update__download" onClick={() => { setDownloadError(false); setState('confirm'); }}>
-        <Download size={18} aria-hidden="true" />{text('download')}
-      </button>}
-      {state === 'confirm' && <div className="native-app-update__confirmation">
-        <button ref={cancelRef} type="button" className="native-app-update__retry" disabled={opening} onClick={backToAvailable}>{text('notNow')}</button>
-        <button type="button" className="native-app-update__download" disabled={opening} onClick={download}>{text(opening ? 'opening' : 'confirmAction')}</button>
-      </div>}
-      {state === 'error' && <button type="button" className="native-app-update__retry" onClick={() => { setState('checking'); setAttempt(value => value + 1); }}>
-        <RefreshCw size={16} aria-hidden="true" />{text('retry')}
-      </button>}
-    </div>
-  </NativeBottomSheet>;
+  const hasAvailableRelease = Boolean(release && ['available', 'downloadOpened', 'confirm'].includes(state));
+  const statusTone =
+    state === 'error'
+      ? 'error'
+      : state === 'upToDate' || state === 'current'
+        ? 'success'
+        : hasAvailableRelease
+          ? 'available'
+          : 'checking';
+
+  const StatusIcon =
+    statusTone === 'error'
+      ? AlertCircle
+      : statusTone === 'success'
+        ? CheckCircle2
+        : statusTone === 'available'
+          ? ArrowUpCircle
+          : Loader2;
+
+  return (
+    <NativeBottomSheet
+      title={text(state === 'confirm' ? 'confirmTitle' : 'title')}
+      description={text(state === 'confirm' ? 'confirmDescription' : 'description')}
+      closeLabel={text('close')}
+      onDismiss={onDismiss}
+    >
+      <div className="native-app-update">
+        {/* Status Pill */}
+        <div
+          role="status"
+          aria-live="polite"
+          className={`native-app-update__status native-app-update__status--${statusTone}`}
+        >
+          <StatusIcon
+            size={16}
+            aria-hidden="true"
+            className={statusTone === 'checking' ? 'native-app-update__spin' : undefined}
+          />
+          <span>{text(state)}</span>
+        </div>
+
+        {/* Version Comparison Card */}
+        {(installed || hasAvailableRelease) && (
+          <div className={`native-app-update__versions${hasAvailableRelease ? ' native-app-update__versions--compare' : ''}`}>
+            {installed && (
+              <div className="native-app-update__ver-col">
+                <span className="native-app-update__ver-label">Installed</span>
+                <strong className="native-app-update__ver-num">v{installed.version}</strong>
+                <span className="native-app-update__ver-build">Build {installed.build}</span>
+              </div>
+            )}
+
+            {installed && hasAvailableRelease && (
+              <div className="native-app-update__ver-arrow" aria-hidden="true">
+                <ArrowRight size={16} />
+              </div>
+            )}
+
+            {hasAvailableRelease && (
+              <div className="native-app-update__ver-col native-app-update__ver-col--new">
+                <span className="native-app-update__ver-label">Available</span>
+                <strong className="native-app-update__ver-num">v{release.versionName}</strong>
+                <span className="native-app-update__ver-build">Build {release.versionCode}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {downloadError && (
+          <div role="alert" className="native-app-update__alert">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{text('downloadError')}</span>
+          </div>
+        )}
+
+        {(state === 'available' || state === 'downloadOpened') && (
+          <button
+            ref={downloadRef}
+            type="button"
+            className="native-app-update__download"
+            onClick={() => { setDownloadError(false); setState('confirm'); }}
+          >
+            <Download size={18} strokeWidth={2.25} aria-hidden="true" />
+            <span>{text('download')}</span>
+          </button>
+        )}
+
+        {state === 'confirm' && (
+          <div className="native-app-update__confirmation">
+            <button
+              ref={cancelRef}
+              type="button"
+              className="native-app-update__retry"
+              disabled={opening}
+              onClick={backToAvailable}
+            >
+              {text('notNow')}
+            </button>
+            <button
+              type="button"
+              className="native-app-update__download"
+              disabled={opening}
+              onClick={download}
+            >
+              {opening && <Loader2 size={16} className="native-app-update__spin" aria-hidden="true" />}
+              <span>{text(opening ? 'opening' : 'confirmAction')}</span>
+            </button>
+          </div>
+        )}
+
+        {state === 'error' && (
+          <button
+            type="button"
+            className="native-app-update__retry"
+            onClick={() => { setState('checking'); setAttempt(value => value + 1); }}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            <span>{text('retry')}</span>
+          </button>
+        )}
+      </div>
+    </NativeBottomSheet>
+  );
 }
 
 export default function NativeAppUpdateButton({ prominent = false }) {

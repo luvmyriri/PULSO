@@ -1,0 +1,84 @@
+"Work type","Summary","Description","Work item ID","Parent"
+"Task","UI-01 · Redesign Resident Login & Registration for Desktop and Mobile/APK","Change
+Refined the Resident Login (/login) and 5-step Registration (/register) flows across desktop, mobile web, and Android APK.
+
+Affected components
+- frontend/src/pages/Login.jsx
+- frontend/src/pages/Login.css
+- frontend/src/pages/Register.jsx
+- frontend/src/App.jsx
+- frontend/src/utils/nativeSystemBars.js
+
+Key updates
+- Desktop (>= 1024px): Restored 2-column Login layout (PULS[O] wordmark hero with 'Public Updates and Local Services Optimization' heading, elevated Welcome Back card, 1760px container alignment, 0px scroll) and 5-step Register wizard layout.
+- Mobile (< 1024px) & Android APK: Unified Bonifacio Monument civic banner, edge-to-edge transparent Android system bars, top-left circular back arrow, top-right EN/TL language dropdown and circular theme toggle, rounded bottom sheet, single-border Google Sign-In pill (locale-synced), centered Barangay ID card, bottom-anchored Continue CTA, and restored ID requirements tip box.
+- Login footer aligned to 'Need to file an urgent hazard report right away? Register as resident'.
+
+Verification
+ESLint 0 errors. Browser verified at 1440x800 and 390x800 (light & dark modes, 0px horizontal/vertical overflow).","201","PULSO-14"
+"Task","UI-02 · Redesign Mobile & APK Report Wizard (/report) and GPS Capture Step","Change
+Aligned the 5-step Report Wizard (/report) on mobile web and Android APK with the Bonifacio Monument banner and rounded bottom-sheet pattern while preserving the desktop 2-column workspace.
+
+Affected components
+- frontend/src/pages/ReportWizardPage.jsx
+- frontend/src/components/report-wizard/WizardCardFooter.jsx
+- frontend/src/components/report-wizard/Step2CameraLocation.jsx
+- frontend/src/components/QuickReportWizardModal.jsx
+
+Key updates
+- Replaced overlapping NativeAppHeader on /report with the 195px Bonifacio Monument banner, safe-area top padding, top-left circular back arrow, top-right EN/TL dropdown + circular theme toggle, 34px PULS[O] wordmark, and 5-step progress bar.
+- Removed redundant bottom Back button on mobile/APK in favor of a full-width pill Continue / Submit CTA.
+- Removed manual 'Change location' link and coarse GPS warning banners; vertically centered the raw address with the MapPin badge; balanced the dashed camera capture dropzone cleanly above the footer.
+
+Verification
+ESLint 0 errors. Browser verified at 390x800 and 1440x800 (0px overflow).","202","PULSO-14"
+"Task","UI-03 · Landing Page, Mobile Menu Drawer & Public Updates (/updates) Polish","Change
+Improved responsive alignment, navigation controls, and visual consistency across the public Landing Page and City Updates page.
+
+Affected components
+- frontend/src/components/landing/CivicNavbar.jsx
+- frontend/src/components/landing/HeroSection.jsx
+- frontend/src/components/landing/CityUpdatesSection.jsx
+- frontend/src/components/landing/EmergencyHotlinesSection.jsx
+- frontend/src/components/ThemeToggle.jsx
+- frontend/src/pages/PublicUpdatesPage.jsx
+
+Key updates
+- Replaced shaded EN|TL navbar switch with an unshaded 40px EN/TL dropdown matching the transparent 40px ThemeToggle.
+- Polished mobile hero spacing, stacked 48px Report/Track CTAs, compact horizontal Android app banner on phones, and kept desktop seal + caption fully visible at 100% zoom.
+- Improved mobile navigation drawer: removed Emergency hotline bar, added Language dropdown, displayed all 3 Theme icons (Light/Dark/System), and simplified row dividers.
+- Fixed City Updates 'All updates' link wrapping and brand orange (#ff6b00); redesigned /updates into a clean standalone page (pure black dark mode, centered empty state, synced EN/TL copy).
+- Updated Maynilad Water Emergency Hotline to explicit water blue (#2563eb) across Landing and Resident modals.
+
+Verification
+ESLint 0 errors. Browser verified at 390x800 and 1440x800.","203","PULSO-1"
+"Task","UI-04 · Resident Dashboard Floating Bottom Bar, Auto-Hide Header & App Update Sheet","Change
+Upgraded the mobile Resident Dashboard navigation chrome and in-app Android update experience.
+
+Affected components
+- frontend/src/pages/ResidentDashboard.jsx
+- frontend/src/pages/resident/ResidentNavigation.jsx
+- frontend/src/components/HomeHeader.jsx
+- frontend/src/components/mobile/NativeAppUpdateButton.jsx
+- frontend/src/components/mobile/native-app-update.css
+- frontend/src/pages/resident/ResidentModals.jsx
+
+Key updates
+- Converted the mobile bottom navigation bar into a frosted floating pill (64px height, rounded-full, centered orange '+' button) with an aligned, compact More Options floating sheet above it.
+- Implemented scroll-down header auto-hide with automatic reveal on scroll stop (260ms) or upward scroll across web and Android APK.
+- Matched mobile HomeHeader Appearance Mode and Notification Bell icons to identical 44x44px unshaded circles.
+- Redesigned the Android in-app Update bottom sheet with a semantic status pill, Installed -> Available version comparison card, and 52px pill Download CTA.
+
+Verification
+ESLint 0 errors across all modified components.","204","PULSO-14"
+"Task","REL-01 · Build & Publish Android APK 2.4.68 (Build 69) for LAN Testing","Change
+Built and published updated Android debug APK targeting the local Wi-Fi network (Der_5G, http://192.168.0.194:33159) with all UI/UX updates packaged.
+
+Release artifact
+- Application ID: ph.gov.caloocan.pulso
+- Version: 2.4.68 (versionCode 69)
+- Update feed: frontend/android/updates/latest.json
+- Build toolchain: Vite 7.3.1 + Capacitor 8 + Gradle 8.14.3 (Android SDK 36, JBR 21)
+
+Verification
+Gradle assembleDebug BUILD SUCCESSFUL; published to PULSO backend update feed and verified downloadable via QR code and in-app update sheet.","205","PULSO-17"

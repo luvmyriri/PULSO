@@ -38,7 +38,7 @@ export default function EmergencyHotlinesSection() {
       badge: 'Water Supply',
       desc: 'Burst distribution mains, sudden pressure drops, and sewage overflows.',
       icon: Droplets,
-      color: 'bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400'
+      color: 'bg-[#2563eb]/10 text-[#2563eb] dark:bg-[#2563eb]/20 dark:text-[#60a5fa]'
     },
     {
       id: 'meralco',

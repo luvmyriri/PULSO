@@ -33,7 +33,8 @@ export function syncNativeSystemBars(fallbackColor) {
     const camera = Boolean(document.querySelector('[data-native-camera]'));
     const immersive = false;
     const taskScreen = document.querySelector('[data-native-task-screen]');
-    const edgeToEdge = camera || Boolean(taskScreen) || Boolean(document.querySelector('[data-native-splash], [data-native-resident-landing], [data-native-guide], [data-native-dashboard-home]'));
+    // Keep status bar and navigation bar transparent edge-to-edge across the Android APK.
+    const edgeToEdge = true;
     const pageSurface = [...document.querySelectorAll('[data-native-system-bar-surface]')]
       .filter(element => element.getClientRects().length).at(-1);
     // Scrolling report cards and action buttons must not recolor the status bar.

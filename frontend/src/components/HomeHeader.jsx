@@ -234,10 +234,10 @@ export default function HomeHeader({
                         </div>
                     </div>
 
-                    {/* Right: Theme Toggle + Round Bell Button (Mobile only) */}
+                    {/* Right: Theme Toggle + Round Bell Button (Mobile only — matched 44px unshaded circles) */}
                     <div className="flex items-center gap-2 shrink-0">
-                        <ThemeToggle responsiveBreakpoint="sm" />
-                        {/* Round Bell Button (3rem / 48px) with Unread Alert Badge */}
+                        <ThemeToggle responsiveBreakpoint="sm" size={19} transparent circle />
+                        {/* Round Bell Button (44px) with Unread Alert Badge */}
                         <button
                             ref={mobileBellRef}
                             type="button"
@@ -249,9 +249,9 @@ export default function HomeHeader({
                                     ? `Notifications, ${unreadCount} unread`
                                     : 'Notifications'
                             }
-                            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all shadow-2xs relative shrink-0 outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center border border-slate-200 dark:border-slate-800 bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 active:scale-95 transition-all relative shrink-0 outline-none focus-visible:ring-[3px] focus-visible:ring-[#ff6b00] cursor-pointer"
                         >
-                            <Bell size={20} strokeWidth={2.2} />
+                            <Bell size={19} strokeWidth={2.2} />
 
                             {unreadCount > 0 && (
                                 <span

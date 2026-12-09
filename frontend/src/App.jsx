@@ -49,7 +49,7 @@ const GovLanding = lazy(() => import('./pages/GovLanding'));
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
 const NativeSecurityCheckPage = lazy(() => import('./pages/NativeSecurityCheckPage'));
-const AccountRegistration = lazy(() => import('./pages/AccountRegistration'));
+const Register = lazy(() => import('./pages/Register'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ReportWizardPage = lazy(() => import('./pages/ReportWizardPage'));
 const ReportSuccessPage = lazy(() => import('./pages/ReportSuccessPage'));
@@ -178,7 +178,7 @@ function App() {
                         <Route path="/updates" element={<PublicUpdatesPage />} />
                         <Route path="/updates/:updateId" element={<PublicUpdatesPage />} />
                         <Route path="/login"          element={<AuthEntry><ResidentSurface><Login /></ResidentSurface></AuthEntry>} />
-                        <Route path="/register"       element={<AuthEntry><ResidentSurface><AccountRegistration /></ResidentSurface></AuthEntry>} />
+                        <Route path="/register"       element={<ResidentSurface><Register /></ResidentSurface>} />
                         <Route path="/reset-password" element={<ResidentSurface><ResetPassword /></ResidentSurface>} />
                         <Route path="/gov"            element={<AuthEntry><GovLanding /></AuthEntry>} />
                         <Route path="/gov/activate" element={<StaffPasswordPage />} />

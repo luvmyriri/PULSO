@@ -1,4 +1,4 @@
-import NativeAppHeader, { NativeResidentAccountLink } from '../components/mobile/NativeAppHeader';
+import { NativeLanguagePicker } from '../components/mobile/NativeAppHeader';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +20,8 @@ import Step2CameraLocation from '../components/report-wizard/Step2CameraLocation
 import Step4DetailsDuplicate from '../components/report-wizard/Step4DetailsDuplicate';
 import Step5ContactPreferences from '../components/report-wizard/Step5ContactPreferences';
 import Step6ReviewConsent from '../components/report-wizard/Step6ReviewConsent';
-import { Home } from 'lucide-react';
+import { Home, ArrowLeft } from 'lucide-react';
+import './Login.css';
 
 function wizardForm(data) {
   const saved=data?.formData || {}, savedLocation=saved.location || {};
@@ -221,18 +222,165 @@ export default function ReportWizardPage() {
   const currentStepObj = REPORT_STEPS.find(s => s.id === currentStep) || REPORT_STEPS[0];
   const currentStepName = t(`reportWizard.steps.${currentStepObj.key}`, currentStepObj.defaultLabel);
 
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const isMobileAppLayout = isNativeAndroid() || isMobileViewport;
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !isMobileAppLayout) return undefined;
+    const prevHtmlBg = document.documentElement.style.backgroundColor;
+    const prevBodyBg = document.body.style.backgroundColor;
+    document.documentElement.style.backgroundColor = '#081B2E';
+    document.body.style.backgroundColor = '#081B2E';
+    return () => {
+      document.documentElement.style.backgroundColor = prevHtmlBg;
+      document.body.style.backgroundColor = prevBodyBg;
+    };
+  }, [isMobileAppLayout]);
+
   return (
-    <div className="min-h-screen bg-[#f4f7fb] dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-300">
+    <div className={`relative ${
+      isMobileAppLayout
+        ? 'min-h-screen h-[100dvh] max-h-[100dvh] bg-[#081B2E] overflow-hidden'
+        : 'min-h-screen bg-[#f4f7fb] dark:bg-[#0b1120]'
+    } text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-300`}>
       {/* Screen Reader Live Region */}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
 
-      {/* â”€â”€ Top Header: Logo on top-left & Home Section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {isNativeAndroid() ? (
-        <NativeAppHeader appearance="hero" transparent sticky={false} onBrandClick={handleHeaderNavigation}>
-          <NativeResidentAccountLink signedIn={Boolean(getStoredToken()) && getStoredUser()?.role === 'resident'} onClick={handleHeaderNavigation} />
-        </NativeAppHeader>
+      {/* Mobile / APK Top Controls (Back Arrow + Language Dropdown + Appearance Toggle) */}
+      {isMobileAppLayout && (
+        <>
+          <button
+            type="button"
+            onClick={goToPreviousStep}
+            disabled={isSubmitting}
+            aria-label={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : 'Back to home'}
+            title={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : 'Back to home'}
+            className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-white backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] disabled:opacity-50"
+          >
+            <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
+          </button>
+          <div className="absolute right-4 sm:right-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 flex items-center gap-1.5">
+            <div className="pulso-banner-language">
+              <NativeLanguagePicker />
+            </div>
+            <div className="pulso-banner-theme-toggle">
+              <ThemeToggle singleIcon />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Mobile / APK Bonifacio Monument Banner + PULSO Wordmark + 5-Step Progress Bar */}
+      {isMobileAppLayout ? (
+        <header className="relative z-10 w-full shrink-0 min-h-[195px] flex flex-col justify-end overflow-hidden bg-[#081B2E] px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+3.75rem)] pb-11 text-center text-white">
+          <img
+            src="/resident-hero/native-bonifacio-monument.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full max-w-none scale-[1.02] object-cover object-center opacity-50 select-none"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081B2E]/55 via-[#0B2540]/65 to-[#081B2E]/92"
+          />
+
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="inline-flex flex-col items-center" aria-label="PULSO">
+              <div className="text-[34px] leading-[0.9] tracking-[-0.03em] font-heading font-black text-white inline-flex items-center select-none">
+                <span>PULS</span>
+                <span className="sr-only">O</span>
+                <svg
+                  viewBox="0 0 88 104"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  className="h-[0.92em] w-auto ml-[0.03em] translate-y-[0.05em] shrink-0"
+                >
+                  <defs>
+                    <linearGradient id="pulsoRepPinGrad" x1="16" y1="8" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#ff7b00" />
+                      <stop offset="100%" stopColor="#f25c00" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M44 4C21.9 4 4 21.9 4 44C4 69.8 34.4 95.6 41.9 101.6C43.1 102.6 44.9 102.6 46.1 101.6C53.6 95.6 84 69.8 84 44C84 21.9 66.1 4 44 4Z"
+                    fill="url(#pulsoRepPinGrad)"
+                  />
+                  <circle cx="44" cy="42" r="20.5" fill="#ffffff" />
+                  <path
+                    d="M27.5 42H33.5L37.5 30.5L42.8 53.5L47.5 36.5L51 45L54.2 42H60.5"
+                    stroke="#ff6b00"
+                    strokeWidth="4.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+              <svg
+                viewBox="0 0 360 22"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                className="w-[130px] h-auto mt-1"
+              >
+                <path
+                  d="M4 18C74 7 244 10 356 4C266 15 96 15 4 18Z"
+                  fill="#ff6b00"
+                />
+              </svg>
+            </div>
+
+            <nav aria-label="Report progress steps" className="mt-5 w-full max-w-[440px]">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <span className="font-bold uppercase tracking-wider text-[#ff8a3d]">
+                  {t('reportWizard.stepCountUppercase', 'STEP {{current}} OF {{total}}', { current: currentStep, total: 5 })}
+                </span>
+                <span className="font-semibold text-white/95 truncate max-w-[200px]">
+                  {currentStepName}
+                </span>
+              </div>
+              <div
+                className="grid grid-cols-5 gap-1.5 w-full"
+                role="progressbar"
+                aria-valuenow={currentStep}
+                aria-valuemin={1}
+                aria-valuemax={5}
+                aria-valuetext={`Step ${currentStep} of 5: ${currentStepName}`}
+              >
+                {REPORT_STEPS.map((step) => {
+                  const isPassedOrCurrent = step.id <= currentStep;
+                  const isCurrent = step.id === currentStep;
+                  const label = t(`reportWizard.steps.${step.key}`, step.defaultLabel);
+                  return (
+                    <div
+                      key={step.id}
+                      title={`${step.id}. ${label}`}
+                      aria-label={`Step ${step.id}: ${label}${isCurrent ? ' (current step)' : ''}`}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        isPassedOrCurrent ? 'bg-[#ff6b00]' : 'bg-white/25'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </nav>
+          </div>
+        </header>
       ) : (
         <header className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-3.5 w-full flex justify-between items-center gap-3">
         {/* Logo on top-left linking to home */}
@@ -262,56 +410,15 @@ export default function ReportWizardPage() {
       </header>
       )}
 
-      {/* Main Responsive Container */}
-      <main className="max-w-7xl min-w-0 w-full mx-auto px-3 sm:px-6 pt-2 sm:pt-3 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6 flex flex-col">
+      {/* Main Responsive Container (Rounded Bottom Sheet on Mobile/APK, 2-Column Workspace on Desktop) */}
+      <main className={isMobileAppLayout
+        ? 'relative z-20 -mt-6 flex-1 min-h-0 w-full bg-white dark:bg-[#0D1829] rounded-t-[32px] px-5 pt-6 pb-[calc(5.75rem+var(--pulso-safe-bottom,env(safe-area-inset-bottom,12px)))] flex flex-col overflow-y-auto'
+        : 'max-w-7xl min-w-0 w-full mx-auto px-3 sm:px-6 pt-2 sm:pt-3 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6 flex flex-col'
+      }>
+        <div className={isMobileAppLayout ? 'w-full max-w-[520px] mx-auto flex-1 flex flex-col' : 'contents'}>
         <ResidentDraftStatus draft={draft} pending={pendingSubmission} recovering={isSubmitting} onRecover={handleRecover}/>
         {submissionError&&<p role="alert" className="text-sm text-red-700 dark:text-red-300 py-2">{submissionError}</p>}
         <fieldset disabled={draft.locked||pendingSubmission||isSubmitting} className={draft.ready&&!pendingSubmission?'contents':'hidden'} aria-label={t('residentDraft.editing')}>
-        {/* Step-by-Step Segmented Stepper Bar (<1024px / lg:hidden) */}
-        <nav
-          aria-label="Report progress steps"
-          className="flex lg:hidden flex-col gap-1.5 mb-3 px-1"
-        >
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-xs uppercase tracking-wider text-orange-600 dark:text-[#ff8a3d]">
-              {t('reportWizard.stepCountUppercase', 'STEP {{current}} OF {{total}}', { current: currentStep, total: 5 })}
-            </span>
-            <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-              {currentStepName}
-            </span>
-          </div>
-
-          {/* 5 Segmented Progress Bars */}
-          <div
-            className="grid grid-cols-5 gap-2 sm:gap-2.5 w-full"
-            role="progressbar"
-            aria-valuenow={currentStep}
-            aria-valuemin={1}
-            aria-valuemax={5}
-            aria-valuetext={`Step ${currentStep} of 5: ${currentStepName}`}
-          >
-            {REPORT_STEPS.map((step) => {
-              const isPassedOrCurrent = step.id <= currentStep;
-              const isCurrent = step.id === currentStep;
-              const label = t(`reportWizard.steps.${step.key}`, step.defaultLabel);
-
-              return (
-                <div
-                  key={step.id}
-                  title={`${step.id}. ${label}`}
-                  aria-label={`Step ${step.id}: ${label}${isCurrent ? ' (current step)' : ''}`}
-                  aria-current={isCurrent ? 'step' : undefined}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-default ${
-                    isPassedOrCurrent
-                      ? 'bg-[#ff6b00]'
-                      : 'bg-slate-200 dark:bg-slate-800'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </nav>
-
         {/* Global Submission Error Callout */}
         {submissionError && (
           <aside aria-label="Error announcement" className="mb-3 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-xs sm:text-sm text-red-800 dark:text-red-300 shadow-xs">
@@ -321,18 +428,21 @@ export default function ReportWizardPage() {
         )}
 
         {/* Two-Column Layout (Desktop) */}
-        <div className="flex flex-col lg:flex-row items-start gap-4 lg:gap-6">
+        <div className="flex-1 w-full flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-6">
           {/* Left Column: Persistent Desktop Sidebar */}
           <WizardSidebar
             currentStep={currentStep}
             onOpenHelpGuide={() => setIsHelpGuideOpen(true)}
           />
 
-          {/* Right Column: Rounded Main Card */}
+          {/* Right Column: Rounded Main Card (Transparent inside bottom sheet on Mobile/APK) */}
           {draft.ready&&!pendingSubmission&&<section
             ref={stepSection} tabIndex={-1}
             aria-label={`Step ${currentStep} form content`}
-            className="lg:flex-1 min-w-0 w-full lg:min-h-[540px] rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-5 md:p-6 shadow-2xs flex flex-col justify-between"
+            className={isMobileAppLayout
+              ? 'min-w-0 w-full flex-1 flex flex-col justify-between bg-transparent border-0 p-0 shadow-none focus:outline-none'
+              : 'lg:flex-1 min-w-0 w-full lg:min-h-[540px] rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-5 md:p-6 shadow-2xs flex flex-col justify-between focus:outline-none'
+            }
           >
             {draft.ready && !pendingSubmission && currentStep === 1 && (
               <Step2CameraLocation
@@ -426,6 +536,7 @@ export default function ReportWizardPage() {
           </section>}
         </div>
         </fieldset>
+        </div>
       </main>
     </div>
   );

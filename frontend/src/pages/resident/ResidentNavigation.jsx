@@ -266,37 +266,70 @@ const TopNavigation = ({
     }, []);
 
     const nativeAndroid = isNativeAndroid();
-    const [isNativeHeaderHidden, setIsNativeHeaderHidden] = useState(false);
+    const [isHeaderHidden, setIsHeaderHidden] = useState(false);
 
     useEffect(() => {
-        setIsNativeHeaderHidden(false);
-        if (!nativeAndroid || isSearchOpen || showNotifications) return;
+        setIsHeaderHidden(false);
+        if (isSearchOpen || showNotifications) return undefined;
 
-        let previousY = Math.max(0, window.scrollY);
-        let travel = 0;
-        const handleScroll = () => {
-            const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-            const currentY = Math.min(limit, Math.max(0, window.scrollY));
+        const lastScrollByTarget = new WeakMap();
+        let stopTimer = null;
+
+        const scheduleReveal = () => {
+            if (stopTimer) clearTimeout(stopTimer);
+            stopTimer = setTimeout(() => {
+                setIsHeaderHidden(false);
+                stopTimer = null;
+            }, 260);
+        };
+
+        const handleScroll = (event) => {
+            const target = event?.target;
+            const isDocOrWin = !target || target === document || target === document.documentElement || target === document.body || target === window;
+
+            if (!isDocOrWin) {
+                if (!(target instanceof HTMLElement)) return;
+                if (target.closest('[data-pulso-search-dropdown], [role="dialog"], [role="menu"]')) return;
+                if (target.scrollHeight <= target.clientHeight + 20) return;
+            }
+
+            const key = isDocOrWin ? window : target;
+            const currentY = isDocOrWin
+                ? Math.max(0, window.scrollY || document.documentElement.scrollTop || 0)
+                : Math.max(0, target.scrollTop || 0);
+
+            const previousY = lastScrollByTarget.has(key) ? lastScrollByTarget.get(key) : currentY;
             const delta = currentY - previousY;
-            previousY = currentY;
+            lastScrollByTarget.set(key, currentY);
+
             if (currentY <= 24) {
-                travel = 0;
-                setIsNativeHeaderHidden(false);
+                if (stopTimer) {
+                    clearTimeout(stopTimer);
+                    stopTimer = null;
+                }
+                setIsHeaderHidden(false);
                 return;
             }
-            if (!delta) return;
-            travel = Math.sign(travel) === Math.sign(delta) ? travel + delta : delta;
-            if (travel >= 12 && currentY >= 72) {
-                travel = 0;
-                setIsNativeHeaderHidden(true);
-            } else if (travel <= -12) {
-                travel = 0;
-                setIsNativeHeaderHidden(false);
+
+            if (delta > 2) {
+                setIsHeaderHidden(true);
+                scheduleReveal();
+            } else if (delta < -2) {
+                if (stopTimer) {
+                    clearTimeout(stopTimer);
+                    stopTimer = null;
+                }
+                setIsHeaderHidden(false);
             }
         };
 
         window.addEventListener('scroll', handleScroll, { passive: true });
-        return () => window.removeEventListener('scroll', handleScroll);
+        document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+        return () => {
+            if (stopTimer) clearTimeout(stopTimer);
+            window.removeEventListener('scroll', handleScroll);
+            document.removeEventListener('scroll', handleScroll, { capture: true });
+        };
     }, [activeTab, nativeAndroid, isSearchOpen, showNotifications]);
 
     const saveRecentSearch = (query) => {
@@ -905,7 +938,7 @@ const TopNavigation = ({
     if (nativeAndroid) {
         if (!isHomeTab || activeModal) return null;
         return (
-            <div className="native-dashboard-topbar sticky top-0 z-50 shrink-0" data-scroll-hidden={isNativeHeaderHidden || undefined}>
+            <div className="native-dashboard-topbar sticky top-0 z-50 shrink-0" data-scroll-hidden={isHeaderHidden || undefined}>
                 <NativeAppHeader appearance="hero" showThemeToggle={false} brand={<NativeResidentGreeting user={user} onOpenAccount={() => {
                     setIsSearchOpen(false);
                     setShowNotifications(false);
@@ -941,7 +974,7 @@ const TopNavigation = ({
     }
 
     return (
-        <header className={`${isHeaderlessTab ? 'hidden md:block' : ''} app-header-landmark shrink-0 sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md w-full border-b border-slate-200/80 dark:border-slate-800`}>
+        <header className={`${isHeaderlessTab ? 'hidden md:block' : ''} app-header-landmark shrink-0 sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md w-full border-b border-slate-200/80 dark:border-slate-800 transition-transform duration-200 ease-out motion-reduce:transition-none ${isHeaderHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'}`}>
             {/* Background 60% Navy Overlay on mobile when search is open: strictly starts below full header */}
             <AnimatePresence>
                 {isSearchOpen && (

@@ -2818,26 +2818,26 @@ function ResidentDashboard() {
                                     aria-hidden="true"
                                 />
 
-                                {/* Pop-up Menu Card - Docked to right side and flush against bottom nav */}
+                                {/* Floating Pop-up Menu Sheet - Aligned seamlessly above the floating bottom pill */}
                                 <motion.div
-                                    initial={{ opacity: 0, y: 14, x: 8 }}
-                                    animate={{ opacity: 1, y: 0, x: 0 }}
-                                    exit={{ opacity: 0, y: 14, x: 8 }}
+                                    initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: 12, scale: 0.98 }}
                                     transition={{ type: 'spring', damping: 28, stiffness: 380 }}
-                                    style={isNativeAndroid() ? { bottom: 'calc(var(--pulso-native-nav-height) + var(--pulso-safe-bottom, 0px))' } : undefined}
-                                    className="lg:hidden fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-0 z-[55] w-80 max-w-[calc(100vw-0.75rem)] bg-white dark:bg-slate-900 border-t border-l border-r-0 border-b-0 border-slate-200/90 dark:border-slate-800 shadow-[-8px_-6px_25px_rgba(0,0,0,0.15)] dark:shadow-[-8px_-6px_25px_rgba(0,0,0,0.4)] rounded-tl-2xl rounded-tr-none rounded-b-none p-3.5 overflow-hidden"
+                                    style={isNativeAndroid() ? { bottom: 'calc(5.25rem + var(--pulso-safe-bottom, 0px))' } : undefined}
+                                    className="lg:hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-[440px] z-[55] bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/80 shadow-[0_12px_36px_rgba(15,23,42,0.16)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.55)] rounded-3xl p-3 overflow-hidden"
                                     role="dialog"
                                     aria-label="More navigation options"
                                 >
                                     {/* Header */}
-                                    <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-100 dark:border-slate-800/80">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                    <div className="flex items-center justify-between px-2 pt-0.5 pb-2.5 mb-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                                        <span className="text-[11px] font-heading font-extrabold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
                                             More Options
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => setIsMoreMenuOpen(false)}
-                                            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                                             aria-label="Close menu"
                                         >
                                             <X size={16} />
@@ -2845,7 +2845,7 @@ function ResidentDashboard() {
                                     </div>
 
                                     {/* Menu Items */}
-                                    <div className="space-y-1.5" role="menu">
+                                    <div className="space-y-1" role="menu">
                                         {/* AI Assistant Option */}
                                         <button
                                             type="button"
@@ -2854,21 +2854,21 @@ function ResidentDashboard() {
                                                 setIsMoreMenuOpen(false);
                                                 setIsAIChatOpen(true);
                                             }}
-                                            className={`w-full flex items-center gap-3.5 p-3 rounded-xl transition-all text-left cursor-pointer group ${
+                                            className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl transition-all text-left cursor-pointer group active:scale-[0.99] ${
                                                 isAIChatOpen
-                                                    ? 'bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/50 text-[#EA580C]'
+                                                    ? 'bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200/80 dark:border-orange-900/50 text-[#EA580C]'
                                                     : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-900 dark:text-slate-100 border border-transparent'
                                             }`}
                                         >
-                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
                                                 isAIChatOpen
-                                                    ? 'bg-[#EA580C] text-white shadow-xs'
+                                                    ? 'bg-[#ff6b00] text-white shadow-xs'
                                                     : 'bg-orange-50 dark:bg-orange-950/50 text-[#ff6b00] group-hover:scale-105'
                                             }`}>
-                                                <PulseAIIcon size={24} />
+                                                <PulseAIIcon size={22} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <div className="text-sm font-bold truncate flex items-center gap-1.5">
+                                                <div className="text-[13.5px] font-heading font-bold truncate flex items-center gap-1.5">
                                                     <span>AI Assistant</span>
                                                     {isAIChatOpen && (
                                                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/60 text-[#EA580C] font-semibold">
@@ -2876,8 +2876,11 @@ function ResidentDashboard() {
                                                         </span>
                                                     )}
                                                 </div>
+                                                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                    Ask PULSO AI about reports &amp; services
+                                                </p>
                                             </div>
-                                            <ChevronRight size={18} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                            <ChevronRight size={16} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                         </button>
 
                                         {/* Map Option */}
@@ -2888,21 +2891,21 @@ function ResidentDashboard() {
                                                 setIsMoreMenuOpen(false);
                                                 handleSetModal('map');
                                             }}
-                                            className={`w-full flex items-center gap-3.5 p-3 rounded-xl transition-all text-left cursor-pointer group ${
+                                            className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl transition-all text-left cursor-pointer group active:scale-[0.99] ${
                                                 activeModal === 'map'
-                                                    ? 'bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/50 text-[#EA580C]'
+                                                    ? 'bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200/80 dark:border-orange-900/50 text-[#EA580C]'
                                                     : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-900 dark:text-slate-100 border border-transparent'
                                             }`}
                                         >
-                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
                                                 activeModal === 'map'
-                                                    ? 'bg-[#EA580C] text-white shadow-xs'
-                                                    : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 group-hover:scale-105'
+                                                    ? 'bg-[#ff6b00] text-white shadow-xs'
+                                                    : 'bg-[#eff6ff] dark:bg-[#1e3a8a]/35 text-[#2563eb] dark:text-[#60a5fa] group-hover:scale-105'
                                             }`}>
-                                                <MapIcon size={20} strokeWidth={2.2} />
+                                                <MapIcon size={19} strokeWidth={2.2} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <div className="text-sm font-bold truncate flex items-center gap-1.5">
+                                                <div className="text-[13.5px] font-heading font-bold truncate flex items-center gap-1.5">
                                                     <span>Barangay Map</span>
                                                     {activeModal === 'map' && (
                                                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/60 text-[#EA580C] font-semibold">
@@ -2910,8 +2913,11 @@ function ResidentDashboard() {
                                                         </span>
                                                     )}
                                                 </div>
+                                                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                    Explore nearby community issues
+                                                </p>
                                             </div>
-                                            <ChevronRight size={18} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                            <ChevronRight size={16} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                         </button>
 
                                         {/* Account Option */}
@@ -2923,30 +2929,33 @@ function ResidentDashboard() {
                                                 if (activeModal === 'map') setActiveModal(null);
                                                 handleSetTab('profile');
                                             }}
-                                            className={`w-full flex items-center gap-3.5 p-3 rounded-xl transition-all text-left cursor-pointer group ${
+                                            className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl transition-all text-left cursor-pointer group active:scale-[0.99] ${
                                                 activeTab === 'profile' && activeModal !== 'map'
-                                                    ? 'bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/50 text-[#EA580C]'
+                                                    ? 'bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200/80 dark:border-orange-900/50 text-[#EA580C]'
                                                     : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-900 dark:text-slate-100 border border-transparent'
                                             }`}
                                         >
-                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all ${
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
                                                 activeTab === 'profile' && activeModal !== 'map'
-                                                    ? 'bg-[#EA580C] text-white shadow-xs'
-                                                    : 'bg-orange-50 dark:bg-orange-950/50 text-[#EA580C] group-hover:scale-105'
+                                                    ? 'bg-[#ff6b00] text-white shadow-xs'
+                                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 group-hover:scale-105'
                                             }`}>
-                                                <User size={20} strokeWidth={2.2} />
+                                                <User size={19} strokeWidth={2.2} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                                    <span>Account & Profile</span>
+                                                <div className="text-[13.5px] font-heading font-bold truncate flex items-center gap-1.5">
+                                                    <span>Account &amp; Profile</span>
                                                     {activeTab === 'profile' && activeModal !== 'map' && (
                                                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/60 text-[#EA580C] font-semibold">
                                                             Active
                                                         </span>
                                                     )}
                                                 </div>
+                                                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                    Manage profile, language &amp; theme
+                                                </p>
                                             </div>
-                                            <ChevronRight size={18} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                            <ChevronRight size={16} className="text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                         </button>
                                     </div>
                                 </motion.div>
@@ -2956,8 +2965,8 @@ function ResidentDashboard() {
 
                     <nav
                         data-resident-bottom-nav
-                        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-4px_25px_rgba(0,0,0,0.12)] min-h-[4.25rem] sm:min-h-[4.5rem] h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] px-3 sm:px-6 flex items-center justify-around select-none w-full"
-                        style={{ paddingBottom: isNativeAndroid() ? 'var(--pulso-safe-bottom, 0px)' : 'env(safe-area-inset-bottom, 0px)', height: isNativeAndroid() ? 'calc(var(--pulso-native-nav-height) + var(--pulso-safe-bottom, 0px))' : undefined }}
+                        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-[440px] z-40 h-[64px] px-2.5 rounded-full bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/75 shadow-[0_8px_30px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] flex items-center justify-around select-none"
+                        style={isNativeAndroid() ? { bottom: 'calc(0.75rem + var(--pulso-safe-bottom, 0px))' } : undefined}
                     >
                         {navItems.map((item) => {
                             if (item.id === 'report') {
@@ -2966,11 +2975,11 @@ function ResidentDashboard() {
                                         key="report"
                                         type="button"
                                         onClick={() => handleSetModal('file-report')}
-                                        className="flex flex-col items-center justify-center -mt-1 sm:-mt-1.5 px-2 sm:px-3 group focus:outline-none cursor-pointer shrink-0"
+                                        className="flex flex-col items-center justify-center px-1.5 sm:px-2 group focus:outline-none cursor-pointer shrink-0"
                                         aria-label="Report an issue"
                                     >
-                                        <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ff6b00] hover:bg-[#e65c00] active:scale-95 text-white shadow-md shadow-orange-500/25 flex items-center justify-center border-[3px] border-white dark:border-slate-900 transition-all group-hover:scale-105">
-                                            <Plus size={24} strokeWidth={2.8} />
+                                        <div className="w-12 h-12 rounded-full bg-[#ff6b00] hover:bg-[#e65c00] active:scale-95 text-white shadow-md shadow-orange-500/30 flex items-center justify-center transition-all group-hover:scale-105">
+                                            <Plus size={23} strokeWidth={2.75} />
                                         </div>
                                     </button>
                                 );

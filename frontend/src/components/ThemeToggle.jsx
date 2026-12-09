@@ -6,7 +6,10 @@ export default function ThemeToggle({
     size = 15,
     className = "",
     singleIcon = false,
-    responsiveBreakpoint = 'sm'
+    responsiveBreakpoint = 'sm',
+    transparent = false,
+    alwaysShowOptions = false,
+    circle = false
 }) {
     const { theme, themeMode = 'system', changeTheme, isDark } = useTheme();
 
@@ -23,17 +26,21 @@ export default function ThemeToggle({
         }
     };
 
-    const singleHiddenClass = singleIcon
+    const singleHiddenClass = alwaysShowOptions
+        ? 'hidden'
+        : singleIcon
         ? 'inline-flex'
         : responsiveBreakpoint === 'xl'
         ? 'xl:hidden inline-flex'
         : 'sm:hidden inline-flex';
 
-    const pillHiddenClass = !singleIcon && (
-        responsiveBreakpoint === 'xl'
-            ? 'hidden xl:inline-flex'
-            : 'hidden sm:inline-flex'
-    );
+    const pillHiddenClass = alwaysShowOptions
+        ? 'inline-flex'
+        : !singleIcon && (
+            responsiveBreakpoint === 'xl'
+                ? 'hidden xl:inline-flex'
+                : 'hidden sm:inline-flex'
+        );
 
     const getSingleIconTitle = () => {
         if (themeMode === 'system') return 'System mode (tap to switch to Light)';
@@ -50,7 +57,15 @@ export default function ThemeToggle({
                     onClick={handleCycleTheme}
                     aria-label={`Theme: ${themeMode}. Click to switch mode`}
                     title={getSingleIconTitle()}
-                    className="pulso-theme-cycle flex items-center justify-center w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-[#ff6b00] shadow-2xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] active:scale-95"
+                    className={`pulso-theme-cycle flex items-center justify-center ${
+                        circle
+                            ? 'w-11 h-11 min-w-[44px] min-h-[44px] rounded-full'
+                            : 'w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl'
+                    } ${
+                        transparent
+                            ? 'bg-transparent hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border border-slate-200 dark:border-slate-800'
+                            : 'bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 shadow-2xs'
+                    } text-[#ff6b00] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] active:scale-95`}
                 >
                     {themeMode === 'system' ? (
                         <Monitor size={size} className="text-[#ff6b00]" />
@@ -68,7 +83,11 @@ export default function ThemeToggle({
                     role="group"
                     aria-label="Theme mode"
                     data-theme-mode={themeMode}
-                    className={`pulso-theme-options ${pillHiddenClass} items-center bg-slate-100 dark:bg-slate-800/90 rounded-xl p-0.5 sm:p-1 border border-slate-200 dark:border-slate-700 shadow-xs gap-0.5`}
+                    className={`pulso-theme-options ${pillHiddenClass} items-center ${
+                        transparent
+                            ? 'h-10 bg-transparent rounded-xl p-0.5 border border-slate-200 dark:border-slate-700 gap-0.5'
+                            : 'bg-slate-100 dark:bg-slate-800/90 rounded-xl p-0.5 sm:p-1 border border-slate-200 dark:border-slate-700 shadow-xs gap-0.5'
+                    }`}
                 >
                     {/* Light Mode */}
                     <button
@@ -79,8 +98,12 @@ export default function ThemeToggle({
                         title="Light mode"
                         className={`relative flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] ${
                             themeMode === 'light'
-                                ? 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
-                                : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                                ? transparent
+                                    ? 'bg-transparent text-[#ff6b00] font-bold'
+                                    : 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
+                                : transparent
+                                    ? 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+                                    : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
                         }`}
                     >
                         <Sun size={size} className={themeMode === 'light' ? 'text-[#ff6b00]' : 'currentColor transition-colors'} />
@@ -95,8 +118,12 @@ export default function ThemeToggle({
                         title="Dark mode"
                         className={`relative flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] ${
                             themeMode === 'dark'
-                                ? 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
-                                : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                                ? transparent
+                                    ? 'bg-transparent text-[#ff6b00] font-bold'
+                                    : 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
+                                : transparent
+                                    ? 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+                                    : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
                         }`}
                     >
                         <Moon size={size} className={themeMode === 'dark' ? 'text-[#ff6b00]' : 'currentColor transition-colors'} />
@@ -111,8 +138,12 @@ export default function ThemeToggle({
                         title="System mode (follows device theme)"
                         className={`relative flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] ${
                             themeMode === 'system'
-                                ? 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
-                                : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                                ? transparent
+                                    ? 'bg-transparent text-[#ff6b00] font-bold'
+                                    : 'bg-white dark:bg-slate-700 text-[#ff6b00] shadow-xs border border-slate-200/80 dark:border-slate-600 font-bold'
+                                : transparent
+                                    ? 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+                                    : 'text-slate-400 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
                         }`}
                     >
                         <Monitor size={size} className={themeMode === 'system' ? 'text-[#ff6b00]' : 'currentColor transition-colors'} />

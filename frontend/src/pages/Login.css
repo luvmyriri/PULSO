@@ -1,0 +1,427 @@
+/* Scoped UI-only layout, spacing, sizing, elevation, and responsive rules for Login */
+
+.pulso-login-page {
+  background: linear-gradient(180deg, #ffffff 0%, #fffcfa 50%, #fff6ef 100%);
+}
+
+.dark .pulso-login-page {
+  background: linear-gradient(180deg, #070a12 0%, #090e1a 52%, #070a12 100%);
+}
+
+.pulso-login-container {
+  max-width: 1760px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Header height & elevation parity (40px visual height, >=44px touch target via hit area) */
+.pulso-login-header .pulso-theme-options,
+.pulso-login-header .pulso-theme-cycle,
+.pulso-login-home-btn {
+  height: 40px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.pulso-login-header .pulso-theme-cycle {
+  background-color: #ffffff;
+}
+
+.dark .pulso-login-header .pulso-theme-cycle,
+.dark .pulso-login-home-btn {
+  background-color: transparent;
+}
+
+.pulso-login-header .pulso-theme-options {
+  padding: 3px;
+}
+
+.pulso-login-header .pulso-theme-options button {
+  width: 34px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+/* Expand touch target to 44px without altering 40px visual control height */
+.pulso-login-header .pulso-theme-cycle,
+.pulso-login-header .pulso-theme-options button,
+.pulso-login-home-btn {
+  position: relative;
+}
+
+.pulso-login-header .pulso-theme-cycle::after,
+.pulso-login-home-btn::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
+/* Main 2-column shared visual axis grid (Desktop 1024px+: ~55% / ~45%, 64-96px gap) */
+.pulso-login-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.pulso-login-hero {
+  width: 100%;
+  max-width: 760px;
+  text-align: center;
+}
+
+.pulso-login-hero-wordmark {
+  font-size: clamp(3.5rem, 8vw, 7.25rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.pulso-login-hero-pin {
+  height: 0.92em;
+  width: auto;
+  transform: translateY(0.05em);
+}
+
+.pulso-login-hero-title {
+  font-size: clamp(2rem, 3.6vw, 3.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.pulso-login-hero-copy {
+  font-size: clamp(1rem, 1.35vw, 1.35rem);
+  max-width: 48ch;
+  line-height: 1.55;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.pulso-login-card-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.pulso-login-card {
+  width: 100%;
+  max-width: 460px;
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);
+}
+
+.dark .pulso-login-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 16px 36px rgba(0, 0, 0, 0.42);
+}
+
+.pulso-login-card--app,
+.dark .pulso-login-card--app {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .pulso-login-grid {
+    gap: 36px;
+  }
+
+  .pulso-login-card {
+    max-width: 480px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pulso-login-grid {
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    justify-items: stretch;
+    gap: clamp(4rem, 6vw, 6rem);
+  }
+
+  .pulso-login-hero {
+    text-align: left;
+  }
+
+  .pulso-login-hero-copy {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .pulso-login-card-wrap {
+    justify-content: flex-end;
+  }
+
+  .pulso-login-card {
+    max-width: 460px;
+  }
+}
+
+/* Input focus treatment: 1px solid orange border + 2px orange ring at ~35% opacity */
+.pulso-login-input {
+  height: 48px;
+  border-radius: 14px;
+  padding-left: 48px;
+  padding-right: 16px;
+  font-size: 16px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.pulso-login-input--with-action {
+  padding-right: 48px;
+}
+
+@media (min-width: 640px) {
+  .pulso-login-input {
+    font-size: 15px;
+  }
+}
+
+.pulso-login-input:focus,
+.pulso-login-input:focus-visible {
+  outline: none;
+  border-color: #ff6b00;
+  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.35);
+}
+
+/* Primary button polish: 48px tall, 12px radius, subtle lift on hover */
+.pulso-login-submit {
+  height: 50px;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(255, 107, 0, 0.16), 0 6px 16px rgba(255, 107, 0, 0.22);
+  transition: background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.pulso-login-submit:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 2px 4px rgba(255, 107, 0, 0.18), 0 10px 22px rgba(255, 107, 0, 0.28);
+}
+
+.pulso-login-submit:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(255, 107, 0, 0.18);
+}
+
+.pulso-login-submit:focus-visible,
+.pulso-login-secondary-btn:focus-visible,
+.pulso-login-link-focus:focus-visible {
+  outline: 2px solid rgba(255, 107, 0, 0.55);
+  outline-offset: 2px;
+}
+
+/* Secondary buttons (Google & Guest): matching 46px height, 14px radius, quiet outline */
+.pulso-login-google-shell {
+  height: 46px;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+/* Clip GIS button's internal border on all 4 sides (works for both iframe and DOM button) so only the single outer border shows */
+.pulso-login-google-shell > div {
+  clip-path: inset(7px 7px 7px 7px);
+}
+
+.pulso-login-secondary-btn {
+  height: 46px;
+  border-radius: 14px;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.pulso-login-input--app {
+  height: 50px;
+  border-radius: 16px;
+}
+
+.pulso-login-submit--app {
+  height: 52px;
+  border-radius: 9999px;
+}
+
+.pulso-login-secondary-btn--app {
+  height: 46px;
+  border-radius: 9999px;
+}
+
+.pulso-login-google-shell--app {
+  height: 46px;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.pulso-login-google-shell--app > div {
+  clip-path: inset(7px 7px 7px 7px);
+}
+
+/* Match ThemeToggle inside Bonifacio Monument banner to the top-left circular back arrow */
+.pulso-banner-theme-toggle .pulso-theme-cycle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  backdrop-filter: blur(4px);
+  box-shadow: none;
+}
+
+.pulso-banner-theme-toggle .pulso-theme-cycle:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.pulso-banner-theme-toggle .pulso-theme-cycle svg {
+  color: #ffffff;
+  width: 19px;
+  height: 19px;
+}
+
+.pulso-banner-theme-toggle .pulso-theme-options {
+  height: 44px;
+  border-radius: 9999px;
+  padding: 4px;
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(4px);
+  box-shadow: none;
+}
+
+.pulso-banner-theme-toggle .pulso-theme-options button {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.72);
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.pulso-banner-theme-toggle .pulso-theme-options button:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.pulso-banner-theme-toggle .pulso-theme-options button[aria-pressed="true"] {
+  background-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.pulso-banner-theme-toggle .pulso-theme-options button[aria-pressed="true"] svg {
+  color: #ffffff;
+}
+
+/* Match NativeLanguagePicker dropdown inside Bonifacio Monument banner */
+.pulso-banner-language .native-app-header__language {
+  position: relative;
+}
+
+.pulso-banner-language .native-app-header__language-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 52px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.pulso-banner-language .native-app-header__language-trigger:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.pulso-banner-language .native-app-header__language-trigger:active {
+  transform: scale(0.95);
+}
+
+.pulso-banner-language .native-app-header__language-trigger:focus-visible {
+  outline: 2px solid #ff6b00;
+  outline-offset: 2px;
+}
+
+.pulso-banner-language .native-app-header__language-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 136px;
+  padding: 4px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 12px 28px rgba(8, 27, 46, 0.24);
+}
+
+.dark .pulso-banner-language .native-app-header__language-options {
+  background-color: #0f1d32;
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #f1f5f9;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.pulso-banner-language .native-app-header__language-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.pulso-banner-language .native-app-header__language-options button:hover,
+.pulso-banner-language .native-app-header__language-options button:focus-visible {
+  background-color: rgba(15, 23, 42, 0.06);
+  outline: none;
+}
+
+.dark .pulso-banner-language .native-app-header__language-options button:hover,
+.dark .pulso-banner-language .native-app-header__language-options button:focus-visible {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.pulso-banner-language .native-app-header__language-options button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.pulso-banner-language .native-app-header__language-options button[aria-pressed="true"] svg {
+  color: #ff6b00;
+}
+
+/* Footer text balance & non-splitting link */
+.pulso-login-footer-text {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulso-login-submit,
+  .pulso-login-input,
+  .pulso-login-secondary-btn,
+  .pulso-login-google-shell {
+    transition: none !important;
+  }
+
+  .pulso-login-submit:hover:not(:disabled),
+  .pulso-login-submit:active:not(:disabled) {
+    transform: none !important;
+  }
+}
