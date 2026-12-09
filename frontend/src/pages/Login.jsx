@@ -259,6 +259,7 @@ export default function Login() {
     const [error, setError]               = useState('');
     const [loading, setLoading]           = useState(false);
     const [captchaValue, setCaptchaValue] = useState(null);
+    const [showCaptcha, setShowCaptcha]   = useState(false);
     const [view, setView]                 = useState('login'); // 'login' | 'forgot' | 'verify' | '2fa'
     const [recoverySent, setRecoverySent] = useState(false);
     const [recoveryEmail, setRecoveryEmail] = useState('');
@@ -480,7 +481,8 @@ export default function Login() {
         setLoading(true);
         setError('');
 
-        if (!captchaValue) {
+        if (!nativeAndroid && !captchaValue) {
+            setShowCaptcha(true);
             setError('Please complete the security puzzle to proceed.');
             setLoading(false);
             return;
@@ -497,7 +499,11 @@ export default function Login() {
             const formData = new URLSearchParams();
             formData.append('username', email);
             formData.append('password', password);
-            formData.append('captcha_token', captchaValue);
+            if (nativeAndroid) {
+                formData.append('client_platform', 'android');
+            } else if (captchaValue) {
+                formData.append('captcha_token', captchaValue);
+            }
 
             const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
                 method: 'POST',
@@ -1010,7 +1016,7 @@ export default function Login() {
 
             {/* ── Top Header: Logo on top-left & Home Section (Web only; hidden on native Android APK) ───────────── */}
             {isMobileAppLayout ? null : (
-              <header className="pulso-login-header pulso-login-container relative z-20 px-4 sm:px-8 lg:px-12 xl:px-16 pt-3 pb-1 sm:pt-3.5 sm:pb-1 flex flex-wrap justify-between items-center gap-3 shrink-0">
+              <header className="pulso-login-header pulso-login-container relative z-20 px-4 sm:px-8 lg:px-12 xl:px-16 pt-2 pb-0.5 sm:pt-2.5 sm:pb-0.5 flex flex-wrap justify-between items-center gap-3 shrink-0">
                 {/* Logo on top-left linking to home */}
                 <Link
                     to="/resident-home"
@@ -1121,7 +1127,7 @@ export default function Login() {
                         }>
 
                             {/* Card Body Area */}
-                            <div className={isMobileAppLayout ? 'w-full flex-1 flex flex-col' : 'p-4 sm:p-6 lg:px-8 lg:py-7'}>
+                            <div className={isMobileAppLayout ? 'w-full flex-1 flex flex-col' : 'p-4 sm:p-5 lg:px-8 lg:py-5'}>
                                 <AnimatePresence mode="wait">
                                     {view === 'login' ? (
                                         /* ── 1. Login Form ────────────────────────────── */
@@ -1134,11 +1140,11 @@ export default function Login() {
                                             className={isMobileAppLayout ? 'flex-1 flex flex-col' : ''}
                                         >
                                             {!isMobileAppLayout && (
-                                                <div className="mb-4 sm:mb-5 text-left space-y-0.5 sm:space-y-1">
-                                                    <h2 className="text-xl sm:text-[28px] font-heading font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+                                                <div className="mb-3.5 text-left space-y-0.5">
+                                                    <h2 className="text-xl sm:text-[26px] font-heading font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                                                         Welcome Back!
                                                     </h2>
-                                                    <p className="text-[13px] sm:text-sm text-slate-500 dark:text-slate-400">
+                                                    <p className="text-[13px] text-slate-500 dark:text-slate-400">
                                                         Sign in to your registered account.
                                                     </p>
                                                 </div>
@@ -1152,7 +1158,7 @@ export default function Login() {
                                                 </div>
                                             )}
 
-                                            <form onSubmit={handleLogin} className={isMobileAppLayout ? 'space-y-4' : 'space-y-3 sm:space-y-3.5'}>
+                                            <form onSubmit={handleLogin} className={isMobileAppLayout ? 'space-y-4' : 'space-y-2.5'}>
                                                     {/* Email / Mobile */}
                                                     <div className="text-left">
                                                         <label
@@ -1268,38 +1274,24 @@ export default function Login() {
                                                         </div>
                                                     </div>
 
-                                                    {/* ReCAPTCHA Checkbox - Revealed when user inputs password */}
-                                                    <AnimatePresence>
-                                                        {(password || captchaValue) && (
-                                                            <motion.div 
-                                                                initial={{ opacity: 0, height: 0 }}
-                                                                animate={{ opacity: 1, height: 'auto' }}
-                                                                exit={{ opacity: 0, height: 0 }}
-                                                                transition={{ duration: 0.2, ease: 'easeOut' }}
-                                                                className="flex flex-col items-center justify-center gap-2 w-full py-1 overflow-hidden"
-                                                            >
-                                                                <div className="p-1 rounded-2xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/80 shadow-xs inline-flex justify-center items-center scale-90 sm:scale-95 origin-center transition-colors">
-                                                                    {nativeAndroid ? <NativeCaptcha ref={recaptchaRef} onChange={setCaptchaValue}
-                                                                        theme={isDark ? 'dark' : 'light'} onErrored={() => {
-                                                                            setCaptchaValue(null);
-                                                                            setError(t('nativeCaptcha.unavailable'));
-                                                                        }} /> : captchaConfig.siteKey ? <ReCAPTCHA
-                                                                        key={isDark ? 'recaptcha-dark' : 'recaptcha-light'}
-                                                                        ref={recaptchaRef}
-                                                                        sitekey={captchaConfig.siteKey}
-                                                                        onChange={(val) => setCaptchaValue(val)}
-                                                                        onExpired={() => setCaptchaValue(null)}
-                                                                        onErrored={() => {
-                                                                            setCaptchaValue(null);
-                                                                            setError('The security check could not load. Check your connection or contact the administrator.');
-                                                                        }}
-                                                                        theme={isDark ? 'dark' : 'light'}
-                                                                    /> : <p role="alert" className="text-sm text-red-700 dark:text-red-300">Sign-in security is not configured. Contact the administrator.</p>}
-                                                                </div>
-                                                                {captchaConfig.localTest && <p className="text-xs text-slate-600 dark:text-slate-300">Local development CAPTCHA</p>}
-                                                            </motion.div>
-                                                        )}
-                                                    </AnimatePresence>
+                                                    {/* ReCAPTCHA Checkbox - Web only (hidden until password is typed or Sign In is attempted; natural 100% size) */}
+                                                    {!nativeAndroid && (password || captchaValue || showCaptcha) && (
+                                                        <div className="flex flex-col items-center justify-center gap-1.5 w-full py-1">
+                                                            {captchaConfig.siteKey ? <ReCAPTCHA
+                                                                key={isDark ? 'recaptcha-dark' : 'recaptcha-light'}
+                                                                ref={recaptchaRef}
+                                                                sitekey={captchaConfig.siteKey}
+                                                                onChange={(val) => setCaptchaValue(val)}
+                                                                onExpired={() => setCaptchaValue(null)}
+                                                                onErrored={() => {
+                                                                    setCaptchaValue(null);
+                                                                    setError('The security check could not load. Check your connection or contact the administrator.');
+                                                                }}
+                                                                theme={isDark ? 'dark' : 'light'}
+                                                            /> : <p role="alert" className="text-sm text-red-700 dark:text-red-300">Sign-in security is not configured. Contact the administrator.</p>}
+                                                            {captchaConfig.localTest && <p className="text-xs text-slate-600 dark:text-slate-300">Local development CAPTCHA</p>}
+                                                        </div>
+                                                    )}
 
                                                     {/* Submit CTA Button */}
                                                     <button
@@ -1322,7 +1314,7 @@ export default function Login() {
                                                 </form>
 
                                                 {/* Divider: single hairline on each side */}
-                                                <div className={`${isMobileAppLayout ? 'my-5' : 'my-3.5'} flex items-center gap-3`}>
+                                                <div className={`${isMobileAppLayout ? 'my-5' : 'my-2.5'} flex items-center gap-3`}>
                                                     <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
                                                     <span className={`${isMobileAppLayout ? 'text-xs font-medium normal-case tracking-normal' : 'text-[11px] font-heading font-bold uppercase tracking-[0.06em]'} text-slate-500 dark:text-slate-400`}>
                                                         {isMobileAppLayout ? 'Or continue with' : 'or continue with'}
@@ -1331,7 +1323,7 @@ export default function Login() {
                                                 </div>
 
                                                 {/* Secondary Auth Actions: Matching clean outline/pill buttons */}
-                                                <div className={isMobileAppLayout ? 'space-y-3' : 'space-y-2.5'}>
+                                                <div className={isMobileAppLayout ? 'space-y-3' : 'space-y-2'}>
                                                     {/* Official Google Sign-In Button (Self-contained, reliably mounted with fresh ref on view return) */}
                                                     <GoogleSignInButton 
                                                         isDark={isDark} 
@@ -1357,7 +1349,7 @@ export default function Login() {
                                                     </Link>
                                                 </div>
 
-                                                <div className={`${isMobileAppLayout ? 'pt-5 mt-2 border-0' : 'pt-4 mt-4 border-t border-slate-200/70 dark:border-slate-800'} text-center`}>
+                                                <div className={`${isMobileAppLayout ? 'pt-5 mt-2 border-0' : 'pt-3 mt-3 border-t border-slate-200/70 dark:border-slate-800'} text-center`}>
                                                     <p className={`pulso-login-footer-text ${isMobileAppLayout ? 'text-[13px]' : 'text-xs'} text-slate-600 dark:text-slate-400 leading-relaxed`}>
                                                         Need to file an urgent hazard report right away?{' '}
                                                         <Link

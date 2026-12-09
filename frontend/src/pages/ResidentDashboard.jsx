@@ -2629,8 +2629,24 @@ function ResidentDashboard() {
                 setIsSearchOpen={setIsHeaderSearchOpen}
             />}
 
+            {/* Status-bar safe-area surface on headerless native Android tabs so scrolled content never collides with status bar icons */}
+            {isNativeAndroid() && activeTab !== 'overview' && activeTab !== 'home' && !activeModal && (
+                <div data-native-home-status-surface aria-hidden="true" />
+            )}
+
             {/* Main Layout Grid (Responsive 2-Column Content + Sticky Side Nav) */}
-            <main ref={mainScrollRef} className="flex-1 w-full flex flex-col relative">
+            <main
+                ref={mainScrollRef}
+                className="flex-1 w-full flex flex-col relative"
+                style={isNativeAndroid() ? {
+                    paddingTop: activeTab !== 'overview' && activeTab !== 'home' && !activeModal
+                        ? 'calc(var(--pulso-safe-top, env(safe-area-inset-top, 28px)) + 0.75rem)'
+                        : undefined,
+                    paddingBottom: !activeModal
+                        ? 'calc(5.75rem + var(--pulso-safe-bottom, env(safe-area-inset-bottom, 0px)))'
+                        : undefined,
+                } : undefined}
+            >
 
                 <div className="w-full px-0 flex flex-col lg:flex-row flex-1 items-start">
 

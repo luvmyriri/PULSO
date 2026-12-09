@@ -1088,6 +1088,7 @@ async def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(), 
     captcha_token: Optional[str] = Form(None),
+    client_platform: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     auth_limiter.check(request)
@@ -1114,8 +1115,8 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    # 2. Check for reCAPTCHA if credentials are valid
-    if user.role == "resident":
+    # 2. Check for reCAPTCHA if credentials are valid (web resident login; skipped on native Android APK)
+    if user.role == "resident" and (client_platform or "").strip().lower() != "android":
         if not captcha_token:
             return {
                 "require_captcha": True,

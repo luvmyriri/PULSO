@@ -1,6 +1,7 @@
 package ph.gov.caloocan.pulso;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -14,6 +15,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
+import android.os.SystemClock;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -36,9 +38,12 @@ import org.json.JSONObject;
 final class PulsoUpdateMonitor {
     static final int JOB_ID = 216731;
     static final int RECOVERY_JOB_ID = 216734;
+    static final int ALARM_REQUEST_CODE = 216735;
     static final int NOTIFICATION_ID = 216732;
     static final String TAP_EXTRA = "pulso_open_app_update";
-    static final String CHANNEL = "pulso_app_updates";
+    static final String ALARM_ACTION = "ph.gov.caloocan.pulso.CHECK_APP_UPDATE";
+    static final String CHANNEL = "pulso_app_updates_v2";
+    static final String LEGACY_CHANNEL = "pulso_app_updates";
     static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     static SharedPreferences preferences(Context context) {
@@ -60,10 +65,32 @@ final class PulsoUpdateMonitor {
             && context.getSystemService(NotificationManager.class).areNotificationsEnabled();
     }
 
+    static void scheduleNextAlarm(Context context) {
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        if (alarms == null) return;
+        Intent intent = new Intent(context, PulsoUpdateReceiver.class).setAction(ALARM_ACTION);
+        PendingIntent pending = PendingIntent.getBroadcast(
+            context,
+            ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        long intervalMs = BuildConfig.DEBUG ? 2 * 60 * 1000L : 15 * 60 * 1000L;
+        long triggerAt = SystemClock.elapsedRealtime() + intervalMs;
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending);
+    }
+
     static void schedule(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-            localized(context).getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        manager.deleteNotificationChannel(LEGACY_CHANNEL);
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL,
+            localized(context).getString(R.string.update_channel),
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.enableVibration(true);
+        channel.setShowBadge(true);
+        manager.createNotificationChannel(channel);
         manager.cancel(NOTIFICATION_ID + 1); // Remove any notice left by the retired test action.
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         // Keep the OS-managed check registered even if notification permission is
@@ -74,6 +101,7 @@ final class PulsoUpdateMonitor {
             scheduler.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, PulsoUpdateJobService.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
         }
+        scheduleNextAlarm(context);
     }
 
     /** Restore native checks without needing React or an open activity. */
@@ -148,7 +176,16 @@ final class PulsoUpdateMonitor {
         if (!UpdateReleasePolicy.shouldNotify(code, installed, prefs.getLong("notified_build", 0)) || !allowed(context)
             || channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         Context text = localized(context);
-        post(context, NOTIFICATION_ID, text.getString(R.string.update_available_title, name), text.getString(R.string.update_available_body));
+        boolean isFil = preferences(context).getString("language", "en").equals("tl");
+        String title = isFil
+            ? "Handa na ang PULSO " + name
+            : "PULSO " + name + " is ready";
+        String body = isFil
+            ? "May bagong update (Build " + code + "). Mananatiling naka-save ang iyong account at mga ulat."
+            : "Build " + code + " is ready to install. Your account and reports stay saved.";
+        String subText = isFil ? "Update ng app" : "App update";
+        String actionLabel = isFil ? "I-update ngayon" : "Update now";
+        post(context, NOTIFICATION_ID, title, body, subText, actionLabel);
         prefs.edit().putLong("notified_build", code).apply();
     }
 
@@ -161,17 +198,29 @@ final class PulsoUpdateMonitor {
         return Icon.createWithBitmap(monochrome);
     }
 
-    private static void post(Context context, int id, String title, String body) {
+    private static void post(Context context, int id, String title, String body, String subText, String actionLabel) {
         Intent intent = new Intent(context, MainActivity.class).putExtra(TAP_EXTRA, true)
             .setAction("ph.gov.caloocan.pulso.OPEN_APP_UPDATE").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Action updateAction = new Notification.Action.Builder(
+            null,
+            actionLabel,
+            tap
+        ).build();
         Notification notice = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(statusLogo(context))
-            .setLargeIcon(Icon.createWithResource(context, R.drawable.ic_pulso_notification))
-            .setColor(Color.rgb(255, 107, 0)).setContentTitle(title)
-            .setContentText(body).setContentIntent(tap)
+            .setColor(Color.rgb(255, 107, 0))
+            .setSubText(subText)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(tap)
+            .addAction(updateAction)
             .setStyle(new Notification.BigTextStyle().bigText(body))
-            .setAutoCancel(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_RECOMMENDATION).build();
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_RECOMMENDATION)
+            .build();
         context.getSystemService(NotificationManager.class).notify(id, notice);
     }
 }

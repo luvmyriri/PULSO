@@ -284,6 +284,10 @@ const TopNavigation = ({
         };
 
         const handleScroll = (event) => {
+            if (!nativeAndroid && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+                setIsHeaderHidden(false);
+                return;
+            }
             const target = event?.target;
             const isDocOrWin = !target || target === document || target === document.documentElement || target === document.body || target === window;
 
@@ -974,7 +978,7 @@ const TopNavigation = ({
     }
 
     return (
-        <header className={`${isHeaderlessTab ? 'hidden md:block' : ''} app-header-landmark shrink-0 sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md w-full border-b border-slate-200/80 dark:border-slate-800 transition-transform duration-200 ease-out motion-reduce:transition-none ${isHeaderHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'}`}>
+        <header className={`${isHeaderlessTab ? 'hidden md:block' : ''} app-header-landmark shrink-0 sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md w-full border-b border-slate-200/80 dark:border-slate-800 transition-transform duration-200 ease-out motion-reduce:transition-none ${isHeaderHidden ? '-translate-y-full pointer-events-none lg:translate-y-0 lg:pointer-events-auto' : 'translate-y-0'}`}>
             {/* Background 60% Navy Overlay on mobile when search is open: strictly starts below full header */}
             <AnimatePresence>
                 {isSearchOpen && (

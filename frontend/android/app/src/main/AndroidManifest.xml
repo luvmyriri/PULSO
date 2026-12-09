@@ -35,6 +35,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="ph.gov.caloocan.pulso.CHECK_APP_UPDATE" />
             </intent-filter>
         </receiver>
     </application>
