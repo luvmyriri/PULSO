@@ -2109,8 +2109,8 @@ export default function Register() {
             </header>
 
             {/* ── Main Single-Focus Content Area (Mobile & Landscape Responsive) ────── */}
-            <main ref={mainScrollRef} className={`relative z-10 w-full flex-1 flex flex-col items-center justify-start ${step === 2 ? 'px-3 sm:px-6 py-0 sm:py-3 pb-safe' : 'px-2.5 sm:px-6 py-2 sm:py-4 pb-safe'} overflow-y-auto scroll-pt-4`}>
-                <div className={`w-full ${step === 1 ? 'max-w-4xl lg:max-w-[860px]' : step === 2 ? 'max-w-4xl lg:max-w-[880px] min-h-[calc(100dvh-4.5rem)] sm:min-h-0' : step === 3 ? 'max-w-4xl lg:max-w-[980px] xl:max-w-[1000px]' : step === 4 ? 'max-w-xl lg:max-w-[560px]' : step === 5 ? 'max-w-xl lg:max-w-[520px]' : 'max-w-2xl'} bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-[20px] shadow-xl flex flex-col ${step === 1 ? 'p-3.5 sm:p-5 lg:p-5' : step === 2 ? 'p-3 sm:p-5 lg:p-6' : step === 3 ? 'p-4 sm:p-6 lg:p-7' : step === 4 ? 'p-5 sm:p-7 lg:p-9 rounded-[20px]' : step === 5 ? 'p-5 sm:p-8 lg:p-10 rounded-[20px]' : 'p-3.5 sm:p-6 landscape:p-3'} ${step === 2 ? 'my-0 sm:my-2 lg:my-auto' : (step === 3 || step === 4 || step === 5) ? 'my-0 sm:my-2 lg:my-3' : 'my-0 lg:my-auto'}`}>
+            <main ref={mainScrollRef} className={`relative z-10 w-full flex-1 flex flex-col items-center justify-start ${step === 2 ? 'px-3 sm:px-6 py-0 sm:py-3 pb-safe' : 'px-2.5 sm:px-6 py-2 sm:py-4 pb-safe'} ${step === 1 && isNativeAndroid() ? 'overflow-hidden' : 'overflow-y-auto scroll-pt-4'}`}>
+                <div className={`w-full ${step === 1 ? 'max-w-4xl lg:max-w-[860px]' : step === 2 ? 'max-w-4xl lg:max-w-[880px] min-h-[calc(100dvh-4.5rem)] sm:min-h-0' : step === 3 ? 'max-w-4xl lg:max-w-[980px] xl:max-w-[1000px]' : step === 4 ? 'max-w-xl lg:max-w-[560px]' : step === 5 ? 'max-w-xl lg:max-w-[520px]' : 'max-w-2xl'} bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-[20px] shadow-xl flex flex-col ${step === 1 ? 'p-3.5 sm:p-5 lg:p-5' : step === 2 ? 'p-3 sm:p-5 lg:p-6' : step === 3 ? 'p-4 sm:p-6 lg:p-7' : step === 4 ? 'p-5 sm:p-7 lg:p-9 rounded-[20px]' : step === 5 ? 'p-5 sm:p-8 lg:p-10 rounded-[20px]' : 'p-3.5 sm:p-6 landscape:p-3'} ${step === 1 && isNativeAndroid() ? 'h-full min-h-0 my-0' : step === 2 ? 'my-0 sm:my-2 lg:my-auto' : (step === 3 || step === 4 || step === 5) ? 'my-0 sm:my-2 lg:my-3' : 'my-0 lg:my-auto'}`}>
                     <AnimatePresence mode="wait">
 
                         {/* ── STEP 1: Which ID do you have with you? ── */}
@@ -2121,7 +2121,7 @@ export default function Register() {
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -20 }}
                                 transition={{ duration: 0.25 }}
-                                className="flex flex-col h-full justify-between"
+                                className="flex flex-col h-full min-h-0 justify-between"
                             >
                                 <div className="flex flex-col">
                                     {/* Header & Instructions */}
@@ -2129,10 +2129,10 @@ export default function Register() {
                                         <h1 className="text-xl sm:text-2xl lg:text-[27px] font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                                             Which ID do you have with you?
                                         </h1>
-                                        <p className="text-sm sm:text-base lg:text-[14px] text-slate-600 dark:text-slate-300 mt-1 sm:mt-1.5 lg:mt-1 leading-normal sm:leading-relaxed lg:leading-[1.45]">
+                                        <p className="hidden min-[420px]:block text-sm sm:text-base lg:text-[14px] text-slate-600 dark:text-slate-300 mt-1 sm:mt-1.5 lg:mt-1 leading-normal sm:leading-relaxed lg:leading-[1.45]">
                                             Choose one Philippine government ID. We will guide you through taking its photos.
                                         </p>
-                                        <p className="text-xs sm:text-sm lg:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 lg:mt-0.5 leading-normal sm:leading-relaxed lg:leading-[1.45]">
+                                        <p className="hidden sm:block text-xs sm:text-sm lg:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 lg:mt-0.5 leading-normal sm:leading-relaxed lg:leading-[1.45]">
                                             Next, you will take photos of the front and back of your ID.
                                         </p>
                                     </div>
@@ -2145,7 +2145,7 @@ export default function Register() {
                                     >
                                         {/* Main IDs Section */}
                                         <div className="mt-0.5 sm:mt-1">
-                                            <div className="flex flex-row items-baseline gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 lg:mb-1.5">
+                                            <div className="hidden sm:flex flex-row items-baseline gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 lg:mb-1.5">
                                                 <h2 className="text-sm sm:text-base lg:text-[15px] font-bold text-slate-900 dark:text-white">
                                                     Main IDs
                                                 </h2>
@@ -2169,35 +2169,35 @@ export default function Register() {
                                                             tabIndex={isTabFocusable ? 0 : -1}
                                                             onKeyDown={(e) => handleIdKeyDown(e, t.id)}
                                                             onClick={() => handleSelectId(t)}
-                                                            className={`p-2.5 sm:p-3 lg:p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px] w-full cursor-pointer group select-none ${isSelected
+                                                            className={`${isNativeAndroid() ? 'p-2 min-h-[58px] h-[58px] flex-row items-center gap-2' : 'p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px]'} rounded-xl border text-left transition-all flex w-full cursor-pointer group select-none ${isSelected
                                                                 ? 'bg-orange-50/80 dark:bg-orange-950/40 border-[#ff6b00] ring-2 ring-[#ff6b00]/30 shadow-xs'
                                                                 : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-300 dark:border-slate-700 hover:border-orange-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800/80 active:scale-[0.98]'
                                                                 }`}
                                                         >
                                                             {/* Top Row: Icon tile on left, Radio circle on right */}
-                                                            <div className="flex items-center justify-between w-full shrink-0">
-                                                                <div className={`p-1.5 sm:p-2 lg:p-1.5 rounded-lg shrink-0 transition-colors ${isSelected
+                                                            <div className={`flex items-center justify-between shrink-0 ${isNativeAndroid() ? 'w-auto gap-2' : 'w-full'}`}>
+                                                                <div className={`${isNativeAndroid() ? 'p-1' : 'p-1.5 sm:p-2 lg:p-1.5'} rounded-lg shrink-0 transition-colors ${isSelected
                                                                     ? 'bg-orange-100 dark:bg-orange-900/50 text-[#ff6b00]'
                                                                     : 'bg-slate-200/80 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'
                                                                     }`}>
-                                                                    <CreditCard className="w-5 h-5 sm:w-5 sm:h-5 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />
+                                                                    <CreditCard className={isNativeAndroid() ? 'w-4 h-4' : 'w-5 h-5 sm:w-5 sm:h-5 lg:w-[18px] lg:h-[18px]'} aria-hidden="true" />
                                                                 </div>
 
                                                                 {/* Radio Check Circle */}
                                                                 <div className="flex items-center justify-center shrink-0">
                                                                     {isSelected ? (
-                                                                        <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5 rounded-full bg-[#ff6b00] text-white flex items-center justify-center shadow-2xs">
-                                                                            <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3 lg:h-3" strokeWidth={3.5} />
+                                                                        <div className={`${isNativeAndroid() ? 'w-[18px] h-[18px]' : 'w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5'} rounded-full bg-[#ff6b00] text-white flex items-center justify-center shadow-2xs`}>
+                                                                            <Check className={isNativeAndroid() ? 'w-3 h-3' : 'w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3 lg:h-3'} strokeWidth={3.5} />
                                                                         </div>
                                                                     ) : (
-                                                                        <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 group-hover:border-orange-400 transition-colors" />
+                                                                        <div className={`${isNativeAndroid() ? 'w-[18px] h-[18px]' : 'w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5'} rounded-full border-2 border-slate-300 dark:border-slate-600 group-hover:border-orange-400 transition-colors`} />
                                                                     )}
                                                                 </div>
                                                             </div>
 
                                                             {/* Bottom: ID Name */}
-                                                            <div className="w-full mt-2 sm:mt-1.5 lg:mt-1">
-                                                                <span className={`text-[14px] sm:text-[15px] lg:text-[14px] font-bold leading-snug block break-normal ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'
+                                                            <div className={`${isNativeAndroid() ? 'mt-0 flex-1 min-w-0' : 'w-full mt-2 sm:mt-1.5 lg:mt-1'}`}>
+                                                                <span className={`${isNativeAndroid() ? 'text-[11px] leading-tight line-clamp-2' : 'text-[14px] sm:text-[15px] lg:text-[14px] leading-snug'} font-bold block break-normal ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'
                                                                     }`}>
                                                                     {t.shortName}
                                                                 </span>
@@ -2209,11 +2209,11 @@ export default function Register() {
                                         </div>
 
                                         {/* Divider */}
-                                        <div className="my-2.5 sm:my-3 lg:my-2 border-t border-slate-200/80 dark:border-slate-800/80" />
+                                        <div className="my-2 sm:my-3 lg:my-2 border-t border-slate-200/80 dark:border-slate-800/80" />
 
                                         {/* Other IDs Section */}
                                         <div>
-                                            <div className="flex flex-row items-baseline gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 lg:mb-1.5">
+                                            <div className="hidden sm:flex flex-row items-baseline gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 lg:mb-1.5">
                                                 <h2 className="text-sm sm:text-base lg:text-[15px] font-bold text-slate-900 dark:text-white">
                                                     Other IDs
                                                 </h2>
@@ -2237,35 +2237,35 @@ export default function Register() {
                                                             tabIndex={isTabFocusable ? 0 : -1}
                                                             onKeyDown={(e) => handleIdKeyDown(e, t.id)}
                                                             onClick={() => handleSelectId(t)}
-                                                            className={`p-2.5 sm:p-3 lg:p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px] w-full cursor-pointer group select-none ${isSelected
+                                                            className={`${isNativeAndroid() ? `p-2 min-h-[58px] h-[58px] flex-row items-center gap-2 ${t.id === 'barangay' ? 'col-span-2 w-[calc(50%-0.25rem)] justify-self-center' : ''}` : 'p-2.5 sm:p-3 lg:p-2.5 flex-col justify-between min-h-[88px] sm:min-h-[96px] lg:min-h-[80px] lg:h-[80px]'} rounded-xl border text-left transition-all flex ${isNativeAndroid() && t.id === 'barangay' ? '' : 'w-full'} cursor-pointer group select-none ${isSelected
                                                                 ? 'bg-orange-50/80 dark:bg-orange-950/40 border-[#ff6b00] ring-2 ring-[#ff6b00]/30 shadow-xs'
                                                                 : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-300 dark:border-slate-700 hover:border-orange-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800/80 active:scale-[0.98]'
                                                                 }`}
                                                         >
                                                             {/* Top Row: Icon tile on left, Radio circle on right */}
-                                                            <div className="flex items-center justify-between w-full shrink-0">
-                                                                <div className={`p-1.5 sm:p-2 lg:p-1.5 rounded-lg shrink-0 transition-colors ${isSelected
+                                                            <div className={`flex items-center justify-between shrink-0 ${isNativeAndroid() ? 'w-auto gap-2' : 'w-full'}`}>
+                                                                <div className={`${isNativeAndroid() ? 'p-1' : 'p-1.5 sm:p-2 lg:p-1.5'} rounded-lg shrink-0 transition-colors ${isSelected
                                                                     ? 'bg-orange-100 dark:bg-orange-900/50 text-[#ff6b00]'
                                                                     : 'bg-slate-200/80 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'
                                                                     }`}>
-                                                                    <CreditCard className="w-5 h-5 sm:w-5 sm:h-5 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />
+                                                                    <CreditCard className={isNativeAndroid() ? 'w-4 h-4' : 'w-5 h-5 sm:w-5 sm:h-5 lg:w-[18px] lg:h-[18px]'} aria-hidden="true" />
                                                                 </div>
 
                                                                 {/* Radio Check Circle */}
                                                                 <div className="flex items-center justify-center shrink-0">
                                                                     {isSelected ? (
-                                                                        <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5 rounded-full bg-[#ff6b00] text-white flex items-center justify-center shadow-2xs">
-                                                                            <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3 lg:h-3" strokeWidth={3.5} />
+                                                                        <div className={`${isNativeAndroid() ? 'w-[18px] h-[18px]' : 'w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5'} rounded-full bg-[#ff6b00] text-white flex items-center justify-center shadow-2xs`}>
+                                                                            <Check className={isNativeAndroid() ? 'w-3 h-3' : 'w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3 lg:h-3'} strokeWidth={3.5} />
                                                                         </div>
                                                                     ) : (
-                                                                        <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 group-hover:border-orange-400 transition-colors" />
+                                                                        <div className={`${isNativeAndroid() ? 'w-[18px] h-[18px]' : 'w-5 h-5 sm:w-6 sm:h-6 lg:w-5 lg:h-5'} rounded-full border-2 border-slate-300 dark:border-slate-600 group-hover:border-orange-400 transition-colors`} />
                                                                     )}
                                                                 </div>
                                                             </div>
 
                                                             {/* Bottom: ID Name */}
-                                                            <div className="w-full mt-2 sm:mt-1.5 lg:mt-1">
-                                                                <span className={`text-[14px] sm:text-[15px] lg:text-[14px] font-bold leading-snug block break-normal ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'
+                                                            <div className={`${isNativeAndroid() ? 'mt-0 flex-1 min-w-0' : 'w-full mt-2 sm:mt-1.5 lg:mt-1'}`}>
+                                                                <span className={`${isNativeAndroid() ? 'text-[11px] leading-tight line-clamp-2' : 'text-[14px] sm:text-[15px] lg:text-[14px] leading-snug'} font-bold block break-normal ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'
                                                                     }`}>
                                                                     {t.shortName}
                                                                 </span>
@@ -2282,17 +2282,17 @@ export default function Register() {
                                         role="region"
                                         aria-live="polite"
                                         aria-label="ID Requirements Tip"
-                                        className="mt-3 sm:mt-3.5 lg:mt-2.5 p-3 sm:p-3.5 lg:p-2.5 rounded-xl bg-orange-50/70 dark:bg-orange-950/25 border border-orange-200/80 dark:border-orange-900/40 flex items-start gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[72px] sm:min-h-[76px] lg:min-h-[62px] transition-all"
+                                        className={`${isNativeAndroid() ? 'mt-2 p-2 min-h-[46px] gap-2' : 'mt-3 sm:mt-3.5 lg:mt-2.5 p-3 sm:p-3.5 lg:p-2.5 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[72px] sm:min-h-[76px] lg:min-h-[62px]'} rounded-xl bg-orange-50/70 dark:bg-orange-950/25 border border-orange-200/80 dark:border-orange-900/40 flex items-start transition-all`}
                                     >
-                                        <Info className="w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-[18px] lg:h-[18px] text-[#ff6b00] shrink-0 mt-0.5" aria-hidden="true" />
-                                        <div className="flex-1 min-w-0 text-xs sm:text-sm lg:text-[13px] leading-relaxed">
+                                        <Info className={`${isNativeAndroid() ? 'w-4 h-4' : 'w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-[18px] lg:h-[18px]'} text-[#ff6b00] shrink-0 mt-0.5`} aria-hidden="true" />
+                                        <div className={`${isNativeAndroid() ? 'text-[11px] leading-snug' : 'text-xs sm:text-sm lg:text-[13px] leading-relaxed'} flex-1 min-w-0`}>
                                             {selectedIdTypeObj ? (
                                                 <>
                                                     <p className="font-bold text-slate-900 dark:text-white">
                                                         You will need: {selectedIdTypeObj.idNumberLabel}
                                                     </p>
                                                     {selectedIdTypeObj.instructions && (
-                                                        <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                                                        <p className={`${isNativeAndroid() ? 'hidden' : 'text-slate-600 dark:text-slate-300 mt-0.5'}`}>
                                                             {selectedIdTypeObj.instructions}
                                                         </p>
                                                     )}
@@ -2308,7 +2308,7 @@ export default function Register() {
                                     {/* Privacy Policy & Terms of Service Agreement Checkbox */}
                                     <div
                                         onClick={() => setAgreedToTerms(prev => !prev)}
-                                        className="mt-2.5 sm:mt-3 lg:mt-2 p-2.5 sm:p-3 lg:p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 flex items-start gap-2.5 sm:gap-3 lg:gap-2.5 cursor-pointer transition-colors group select-none min-h-[44px] lg:min-h-[40px]"
+                                        className={`${isNativeAndroid() ? 'mt-2 p-2 gap-2 min-h-[44px]' : 'mt-2.5 sm:mt-3 lg:mt-2 p-2.5 sm:p-3 lg:p-2 gap-2.5 sm:gap-3 lg:gap-2.5 min-h-[44px] lg:min-h-[40px]'} rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 flex items-start cursor-pointer transition-colors group select-none`}
                                     >
                                         <div
                                             role="checkbox"
@@ -2330,7 +2330,7 @@ export default function Register() {
                                                 <Check size={14} strokeWidth={3.5} className="text-white stroke-white" />
                                             )}
                                         </div>
-                                        <span className="text-xs sm:text-sm lg:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                                        <span className={`${isNativeAndroid() ? 'text-[11px] leading-snug' : 'text-xs sm:text-sm lg:text-[13px] leading-relaxed'} text-slate-700 dark:text-slate-300`}>
                                             I agree to the{' '}
                                             <button
                                                 type="button"
@@ -2361,25 +2361,25 @@ export default function Register() {
                                 </div>
 
                                 {/* Bottom Action Bar */}
-                                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 pt-3 lg:pt-2.5 mt-2.5 lg:mt-2 border-t border-slate-200 dark:border-slate-800 sticky sm:static bottom-0 -mx-3.5 sm:mx-0 -mb-3.5 sm:mb-0 px-3.5 sm:px-0 pb-safe sm:pb-0 bg-white/95 dark:bg-slate-900/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none z-10">
+                                <div className={`${isNativeAndroid() ? 'flex-row items-center justify-between gap-2 pt-2 mt-2 static mx-0 mb-0 px-0 pb-0 bg-transparent' : 'flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 pt-3 lg:pt-2.5 mt-2.5 lg:mt-2 sticky sm:static bottom-0 -mx-3.5 sm:mx-0 -mb-3.5 sm:mb-0 px-3.5 sm:px-0 pb-safe sm:pb-0 bg-white/95 dark:bg-slate-900/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none'} flex border-t border-slate-200 dark:border-slate-800 z-10`}>
                                     <Link
                                         to="/login"
-                                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-1.5 text-sm sm:text-base lg:text-[14px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group text-center"
+                                        className={`${isNativeAndroid() ? 'w-11 px-0' : 'px-3 py-1.5 text-sm sm:text-base lg:text-[14px]'} inline-flex items-center justify-center gap-1.5 min-h-[44px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group text-center`}
                                     >
                                         <ArrowLeft size={16} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
-                                        <span>Back to Sign In</span>
+                                        <span className={isNativeAndroid() ? 'sr-only' : ''}>Back to Sign In</span>
                                     </Link>
                                     <button
                                         type="button"
                                         disabled={!formData.selectedIdType || !agreedToTerms}
                                         onClick={() => setStep(2)}
-                                        className="w-full sm:w-auto sm:min-w-[300px] lg:min-w-[280px] min-h-[48px] sm:min-h-[52px] lg:min-h-[44px] h-[48px] sm:h-[52px] lg:h-[44px] bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.99] text-white py-2 px-5 sm:px-6 rounded-xl font-heading font-bold text-sm sm:text-base lg:text-[14.5px] tracking-normal transition-all shadow-md hover:shadow-lg hover:shadow-orange-500/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+                                        className={`${isNativeAndroid() ? 'flex-1 min-w-0 h-[44px] min-h-[44px] px-4 text-sm' : 'w-full sm:w-auto sm:min-w-[300px] lg:min-w-[280px] min-h-[48px] sm:min-h-[52px] lg:min-h-[44px] h-[48px] sm:h-[52px] lg:h-[44px] py-2 px-5 sm:px-6 text-sm sm:text-base lg:text-[14.5px]'} bg-[#ff6b00] hover:bg-[#e65c00] active:scale-[0.99] text-white rounded-xl font-heading font-bold tracking-normal transition-all shadow-md hover:shadow-lg hover:shadow-orange-500/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer`}
                                         aria-disabled={!formData.selectedIdType || !agreedToTerms}
                                     >
                                         <span className="truncate">
                                             {!selectedIdTypeObj
                                                 ? 'Select an ID to continue'
-                                                : `Continue with ${selectedIdTypeObj.shortName}`}
+                                                : isNativeAndroid() ? 'Continue' : `Continue with ${selectedIdTypeObj.shortName}`}
                                         </span>
                                         <ArrowRight size={17} className="shrink-0" />
                                     </button>
