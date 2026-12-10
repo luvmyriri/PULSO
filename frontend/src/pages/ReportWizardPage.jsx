@@ -310,32 +310,12 @@ export default function ReportWizardPage() {
               <div className="text-[34px] leading-[0.9] tracking-[-0.03em] font-heading font-black text-white inline-flex items-center select-none">
                 <span>PULS</span>
                 <span className="sr-only">O</span>
-                <svg
-                  viewBox="0 0 88 104"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
+                <img
+                  src="/pulso-o-mark.png?v=2"
+                  alt=""
                   aria-hidden="true"
-                  className="h-[0.92em] w-auto ml-[0.03em] translate-y-[0.05em] shrink-0"
-                >
-                  <defs>
-                    <linearGradient id="pulsoRepPinGrad" x1="16" y1="8" x2="72" y2="96" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#ff7b00" />
-                      <stop offset="100%" stopColor="#f25c00" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M44 4C21.9 4 4 21.9 4 44C4 69.8 34.4 95.6 41.9 101.6C43.1 102.6 44.9 102.6 46.1 101.6C53.6 95.6 84 69.8 84 44C84 21.9 66.1 4 44 4Z"
-                    fill="url(#pulsoRepPinGrad)"
-                  />
-                  <circle cx="44" cy="42" r="20.5" fill="#ffffff" />
-                  <path
-                    d="M27.5 42H33.5L37.5 30.5L42.8 53.5L47.5 36.5L51 45L54.2 42H60.5"
-                    stroke="#ff6b00"
-                    strokeWidth="4.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                  className="h-[0.84em] w-auto ml-[0.03em] translate-y-[0.06em] shrink-0 object-contain select-none pointer-events-none"
+                />
               </div>
               <svg
                 viewBox="0 0 360 22"
