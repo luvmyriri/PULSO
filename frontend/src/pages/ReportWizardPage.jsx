@@ -276,7 +276,7 @@ export default function ReportWizardPage() {
             disabled={isSubmitting}
             aria-label={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : cameFromLogin ? 'Back to login' : 'Back to home'}
             title={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : cameFromLogin ? 'Back to login' : 'Back to home'}
-            className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-white backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] disabled:opacity-50"
+            className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-transparent border-0 text-white hover:opacity-80 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] disabled:opacity-50"
           >
             <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
           </button>

@@ -253,22 +253,23 @@
   clip-path: inset(7px 7px 7px 7px);
 }
 
-/* Match ThemeToggle inside Bonifacio Monument banner to the top-left circular back arrow */
+/* Match ThemeToggle inside Bonifacio Monument banner to the top-left transparent back arrow */
 .pulso-banner-theme-toggle .pulso-theme-cycle {
   width: 44px;
   height: 44px;
   min-width: 44px;
   min-height: 44px;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: transparent;
+  border: 0;
   color: #ffffff;
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
   box-shadow: none;
 }
 
 .pulso-banner-theme-toggle .pulso-theme-cycle:hover {
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: transparent;
+  opacity: 0.8;
 }
 
 .pulso-banner-theme-toggle .pulso-theme-cycle svg {
@@ -281,9 +282,9 @@
   height: 44px;
   border-radius: 9999px;
   padding: 4px;
-  background-color: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
+  background-color: transparent;
+  border: 0;
+  backdrop-filter: none;
   box-shadow: none;
 }
 
@@ -323,22 +324,23 @@
   justify-content: center;
   gap: 4px;
   height: 44px;
-  min-width: 52px;
-  padding: 0 10px;
+  min-width: 48px;
+  padding: 0 8px;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: transparent;
+  border: 0;
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
   cursor: pointer;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: opacity 150ms ease, transform 150ms ease;
 }
 
 .pulso-banner-language .native-app-header__language-trigger:hover {
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: transparent;
+  opacity: 0.8;
 }
 
 .pulso-banner-language .native-app-header__language-trigger:active {
