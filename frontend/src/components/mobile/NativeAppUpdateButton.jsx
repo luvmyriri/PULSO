@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowUpCircle,
+  BellRing,
   CheckCircle2,
   Download,
   Loader2,
@@ -29,11 +30,35 @@ export function UpdateSheet({ onDismiss }) {
   const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
+  const [batteryUnrestricted, setBatteryUnrestricted] = useState(null);
   const cancelRef = useRef(null);
   const downloadRef = useRef(null);
   const backToAvailable = () => { setState('available'); requestAnimationFrame(() => downloadRef.current?.focus()); };
   useAndroidBack(state === 'confirm', 40, backToAvailable);
   useEffect(() => { if (state === 'confirm') cancelRef.current?.focus(); }, [state]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshBattery = async () => {
+      try {
+        const res = await Updater.isBatteryUnrestricted();
+        if (active) setBatteryUnrestricted(Boolean(res?.unrestricted));
+      } catch {
+        if (active) setBatteryUnrestricted(null);
+      }
+    };
+    void refreshBattery();
+    const listener = App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        void refreshBattery();
+        void Updater.checkNotifications().catch(() => {});
+      }
+    });
+    return () => {
+      active = false;
+      void listener.then(handle => handle.remove());
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -131,6 +156,26 @@ export function UpdateSheet({ onDismiss }) {
                 <span className="native-app-update__ver-build">Build {release.versionCode}</span>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Closed-App Background Alerts Helper */}
+        {batteryUnrestricted === false && state !== 'confirm' && (
+          <div className="native-app-update__bg-banner">
+            <div className="native-app-update__bg-copy">
+              <BellRing size={16} aria-hidden="true" className="native-app-update__bg-icon" />
+              <div>
+                <strong>Enable closed-app alerts</strong>
+                <span>Allow PULSO to run unrestricted so updates notify even when closed.</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="native-app-update__bg-btn"
+              onClick={() => void Updater.requestBatteryExemption().catch(() => {})}
+            >
+              Allow
+            </button>
           </div>
         )}
 

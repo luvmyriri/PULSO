@@ -10,6 +10,7 @@ from pydantic import BaseModel
 import hashlib
 import hmac
 import logging
+import re
 import uvicorn
 import shutil
 import httpx
@@ -1203,15 +1204,18 @@ def resend_code(req: VerificationRequest, request: Request, db: Session = Depend
 
 class ForgotPasswordRequest(BaseModel):
     email: str
+    channel: Optional[str] = None
 
 class ResetPasswordRequest(BaseModel):
     email: str
     code: str
     new_password: str
+    channel: Optional[str] = None
 
 class VerifyResetCodeRequest(BaseModel):
     email: str
     code: str
+    channel: Optional[str] = None
 
 class Send2FARequest(BaseModel):
     email: str
@@ -1497,7 +1501,7 @@ def _latest_otp(db, key, *, lock=False):
     return (query.with_for_update() if lock else query).first()
 
 
-def _issue_email_code(db, user, *, purpose, email_type, ref_prefix, validity_minutes):
+def _issue_email_code(db, user, *, purpose, email_type, ref_prefix, validity_minutes, include_ref=True):
     # The caller locks the account before issuing or replacing a challenge.
     key = _email_challenge_key(purpose, user)
     now = datetime.now(timezone.utc)
@@ -1507,7 +1511,7 @@ def _issue_email_code(db, user, *, purpose, email_type, ref_prefix, validity_min
         raise HTTPException(429, "Wait one minute before requesting another code.", headers={"Retry-After": "60"})
 
     code = f"{secrets.randbelow(1_000_000):06d}"
-    ref_id = f"{ref_prefix}-{secrets.randbelow(90_000) + 10_000}"
+    ref_id = f"{ref_prefix}-{secrets.randbelow(90_000) + 10_000}" if include_ref else None
     code_hash = _otp_hash(key, code)
     if token is None:
         token = models.PasswordResetToken(email=key)
@@ -1545,31 +1549,143 @@ def _check_email_code(db, request, user, purpose, code, *, consume=False):
         token.used = True
 
 
+_RECOVERY_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def _parse_recovery_identifier(raw: str, expected_channel: Optional[str] = None) -> tuple[str, str]:
+    """Validate and classify a password-recovery target as ('email', addr) or ('sms', ph_phone)."""
+    cleaned = (raw or "").strip()
+    channel_pref = (expected_channel or "").strip().lower() or None
+    if channel_pref not in (None, "email", "sms"):
+        raise HTTPException(422, "Invalid recovery method selected.")
+
+    if channel_pref == "email":
+        email = cleaned.lower()
+        if not email or not _RECOVERY_EMAIL_RE.match(email):
+            raise HTTPException(422, "Please enter a valid Gmail or email address (e.g. juan@gmail.com).")
+        return ("email", email)
+
+    if channel_pref == "sms":
+        norm_phone = crud.normalize_ph_phone(cleaned)
+        if not norm_phone or len(norm_phone) != 11 or not norm_phone.startswith("09"):
+            raise HTTPException(
+                422,
+                "Please enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09171234567).",
+            )
+        return ("sms", norm_phone)
+
+    if not cleaned:
+        raise HTTPException(
+            422,
+            "Please enter your registered Gmail/email address or 11-digit Philippine mobile number (09XXXXXXXXX).",
+        )
+    if "@" in cleaned:
+        email = cleaned.lower()
+        if not _RECOVERY_EMAIL_RE.match(email):
+            raise HTTPException(422, "Please enter a valid Gmail or email address (e.g. juan@gmail.com).")
+        return ("email", email)
+    norm_phone = crud.normalize_ph_phone(cleaned)
+    if norm_phone and len(norm_phone) == 11 and norm_phone.startswith("09"):
+        return ("sms", norm_phone)
+    raise HTTPException(
+        422,
+        "Please enter a valid Gmail/email address or an 11-digit Philippine mobile number starting with 09 (e.g. 09171234567).",
+    )
+
+
+def _recovery_challenge_account(db, raw_identifier: str, *, expected_channel: Optional[str] = None, lock: bool = False):
+    channel, target = _parse_recovery_identifier(raw_identifier, expected_channel=expected_channel)
+    if channel == "email":
+        return channel, target, _email_challenge_account(db, target, lock=lock)
+    resident = crud.get_resident_by_phone(db, target)
+    if resident and lock:
+        resident = db.query(models.Resident).filter_by(id=resident.id).with_for_update().first()
+    return channel, target, resident
+
+
+def _issue_sms_recovery_code(db, user, norm_phone: str, *, validity_minutes: int = 10) -> str:
+    key = _email_challenge_key("recovery", user)
+    now = datetime.now(timezone.utc)
+    validity = timedelta(minutes=validity_minutes)
+    token = _latest_otp(db, key, lock=True)
+    if token and token.expires_at > now + validity - timedelta(minutes=1):
+        raise HTTPException(429, "Wait one minute before requesting another code.", headers={"Retry-After": "60"})
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    ref_id = f"PC-{secrets.randbelow(90_000) + 10_000}"
+    code_hash = _otp_hash(key, code)
+    if token is None:
+        token = models.PasswordResetToken(email=key)
+        db.add(token)
+    token.token = code_hash
+    token.expires_at = now + validity
+    token.used = False
+    db.commit()
+
+    sms_result = sms_utils.send_recovery_otp_sms(norm_phone, code, ref_id=ref_id)
+    if not sms_result.accepted:
+        db.query(models.PasswordResetToken).filter_by(email=key, token=code_hash).update(
+            {"used": True, "expires_at": now}
+        )
+        db.commit()
+        raise HTTPException(503, "Unable to send the SMS verification code. Please try again later.")
+    return ref_id
+
+
 @app.post("/api/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
-    """Send an expiring recovery code through the confirmed email channel."""
+    """Send an expiring recovery code strictly through SMS (mobile) or Email (Gmail/email)."""
     auth_limiter.check(request)
-    user = _email_challenge_account(db, req.email, lock=True)
+    channel, target, user = _recovery_challenge_account(db, req.email, expected_channel=req.channel, lock=True)
     if not user or not user.is_active or user.is_suspended:
-        return {"message": "If this email is registered, a security code will be sent."}
+        if channel == "sms":
+            masked = f"{target[:4]}****{target[-3:]}"
+            return {
+                "message": "If this mobile number is registered, an SMS security code will be sent.",
+                "channel": "sms",
+                "phone_hint": masked,
+                "sms_sent": True,
+                "email_sent": False,
+            }
+        return {
+            "message": "If this email is registered, a security code will be sent.",
+            "channel": "email",
+            "phone_hint": None,
+            "sms_sent": False,
+            "email_sent": True,
+        }
     if isinstance(user, models.Official):
         raise HTTPException(409, "Use the staff sign-in recovery request or a recovery link supplied by your administrator.")
     if not user.is_verified:
         raise HTTPException(403, "Account not verified")
 
-    ref_id = _issue_email_code(db, user, purpose="recovery", email_type="Recovery", ref_prefix="PC", validity_minutes=10)
+    if channel == "sms":
+        ref_id = _issue_sms_recovery_code(db, user, target, validity_minutes=10)
+        masked_phone = f"{target[:4]}****{target[-3:]}"
+        return {
+            "message": "Reset code sent via SMS.",
+            "channel": "sms",
+            "reference_id": ref_id,
+            "phone_hint": masked_phone,
+            "sms_sent": True,
+            "email_sent": False,
+        }
+
+    _issue_email_code(db, user, purpose="recovery", email_type="Recovery", ref_prefix="PC", validity_minutes=10, include_ref=False)
     return {
-        "message": "Reset code sent successfully.",
-        "reference_id": ref_id,
+        "message": "Reset code sent via email.",
+        "channel": "email",
+        "reference_id": None,
         "phone_hint": None,
         "sms_sent": False,
+        "email_sent": True,
     }
 
 
 @app.post("/api/auth/verify-reset-code")
 def verify_reset_code(req: VerifyResetCodeRequest, request: Request, db: Session = Depends(get_db)):
     auth_limiter.check(request)
-    user = _email_challenge_account(db, req.email)
+    _, _, user = _recovery_challenge_account(db, req.email, expected_channel=req.channel)
     if not isinstance(user, models.Resident) or not user.is_verified:
         raise HTTPException(400, "Invalid or expired verification code.")
     _check_email_code(db, request, user, "recovery", req.code)
@@ -1581,7 +1697,7 @@ def reset_password(req: ResetPasswordRequest, request: Request, db: Session = De
     auth_limiter.check(request)
     if len(req.new_password) < 8 or len(req.new_password.encode("utf-8")) > 72:
         raise HTTPException(422, "Use a password of at least 8 characters and at most 72 UTF-8 bytes.")
-    user = _email_challenge_account(db, req.email, lock=True)
+    _, _, user = _recovery_challenge_account(db, req.email, expected_channel=req.channel, lock=True)
     if not isinstance(user, models.Resident) or not user.is_verified:
         raise HTTPException(400, "Invalid or expired verification code.")
     _check_email_code(db, request, user, "recovery", req.code, consume=True)

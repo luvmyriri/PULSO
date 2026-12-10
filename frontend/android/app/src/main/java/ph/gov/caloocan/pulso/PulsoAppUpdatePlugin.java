@@ -1,9 +1,13 @@
 package ph.gov.caloocan.pulso;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.Manifest;
 import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.Permission;
@@ -61,6 +65,64 @@ public class PulsoAppUpdatePlugin extends Plugin {
 
     @PluginMethod public void checkNotifications(PluginCall call) {
         PulsoUpdateMonitor.schedule(getContext()); PulsoUpdateMonitor.checkAsync(getContext()); call.resolve();
+    }
+
+    @PluginMethod public void readClipboard(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            String value = "";
+            try {
+                ClipboardManager clipboard = getContext().getSystemService(ClipboardManager.class);
+                if (clipboard != null && clipboard.hasPrimaryClip()) {
+                    ClipData clip = clipboard.getPrimaryClip();
+                    if (clip != null && clip.getItemCount() > 0) {
+                        CharSequence text = clip.getItemAt(0).coerceToText(getContext());
+                        if (text != null) value = text.toString();
+                    }
+                }
+            } catch (Exception ignored) {}
+            JSObject result = new JSObject();
+            result.put("text", value);
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod public void isBatteryUnrestricted(PluginCall call) {
+        PowerManager pm = getContext().getSystemService(PowerManager.class);
+        boolean unrestricted = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        JSObject result = new JSObject();
+        result.put("unrestricted", unrestricted);
+        call.resolve(result);
+    }
+
+    @PluginMethod public void requestBatteryExemption(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        PowerManager pm = getContext().getSystemService(PowerManager.class);
+        if (pm != null && pm.isIgnoringBatteryOptimizations(pkg)) {
+            JSObject result = new JSObject();
+            result.put("unrestricted", true);
+            call.resolve(result);
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                direct.setData(Uri.parse("package:" + pkg));
+                getActivity().startActivity(direct);
+                JSObject result = new JSObject();
+                result.put("opened", true);
+                call.resolve(result);
+            } catch (Exception fallbackNeeded) {
+                try {
+                    Intent settings = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    getActivity().startActivity(settings);
+                    JSObject result = new JSObject();
+                    result.put("opened", true);
+                    call.resolve(result);
+                } catch (Exception error) {
+                    call.reject("Could not open battery settings.", error);
+                }
+            }
+        });
     }
 
 

@@ -15,6 +15,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -39,6 +40,7 @@ final class PulsoUpdateMonitor {
     static final int JOB_ID = 216731;
     static final int RECOVERY_JOB_ID = 216734;
     static final int ALARM_REQUEST_CODE = 216735;
+    static final int QUICK_JOB_ID = 216736;
     static final int NOTIFICATION_ID = 216732;
     static final String TAP_EXTRA = "pulso_open_app_update";
     static final String ALARM_ACTION = "ph.gov.caloocan.pulso.CHECK_APP_UPDATE";
@@ -75,9 +77,16 @@ final class PulsoUpdateMonitor {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        long intervalMs = BuildConfig.DEBUG ? 2 * 60 * 1000L : 15 * 60 * 1000L;
+        long intervalMs = BuildConfig.DEBUG ? 30 * 1000L : 15 * 60 * 1000L;
         long triggerAt = SystemClock.elapsedRealtime() + intervalMs;
-        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending);
+        PowerManager pm = context.getSystemService(PowerManager.class);
+        boolean unrestricted = pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        boolean canExact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms();
+        if (BuildConfig.DEBUG && unrestricted && canExact) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending);
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending);
+        }
     }
 
     static void schedule(Context context) {
@@ -101,7 +110,20 @@ final class PulsoUpdateMonitor {
             scheduler.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, PulsoUpdateJobService.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
         }
+        scheduleQuickJob(context);
         scheduleNextAlarm(context);
+    }
+
+    static void scheduleQuickJob(Context context) {
+        if (!BuildConfig.DEBUG) return;
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (scheduler == null) return;
+        scheduler.schedule(new JobInfo.Builder(QUICK_JOB_ID, new ComponentName(context, PulsoUpdateJobService.class))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setMinimumLatency(20 * 1000L)
+            .setOverrideDeadline(45 * 1000L)
+            .setPersisted(true)
+            .build());
     }
 
     /** Restore native checks without needing React or an open activity. */

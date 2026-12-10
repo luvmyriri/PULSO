@@ -13,6 +13,9 @@ public class PulsoUpdateJobService extends JobService {
             boolean retry = false;
             try { PulsoUpdateMonitor.check(getApplicationContext(), android.os.Build.VERSION.SDK_INT >= 28 ? parameters.getNetwork() : null); }
             catch (Exception unavailable) { retry = true; }
+            if (id == PulsoUpdateMonitor.QUICK_JOB_ID) {
+                PulsoUpdateMonitor.scheduleQuickJob(getApplicationContext());
+            }
             if (!Thread.currentThread().isInterrupted()) jobFinished(parameters, retry);
             return null;
         }) {

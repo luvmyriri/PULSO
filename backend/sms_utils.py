@@ -362,6 +362,28 @@ def send_login_otp_sms(phone_number: str, otp_code: str, ref_id: str | None = No
     return _send_semaphore_sms("otp", phone_number, message, code=otp_code)
 
 
+def send_recovery_otp_sms(phone_number: str, otp_code: str, ref_id: str | None = None) -> SmsSendResult:
+    """Send a password-recovery 6-digit code via SMS only."""
+    ref_suffix = f" Ref: {ref_id}." if ref_id else ""
+    if _provider() == "textbee":
+        message = _sanitize_gsm7(
+            f"[PULSO Caloocan Engineering]\n"
+            f"PULSO Caloocan: Your password reset code is {otp_code}. "
+            f"Valid for 10 minutes. Do not share it.{ref_suffix}"
+        )
+        return _send_textbee_sms(phone_number, message)
+    if _provider() == "philsms":
+        message = f"PULSO Caloocan: Your password reset code is {otp_code}. Valid for 10 minutes. Do not share it.{ref_suffix}"
+        return _send_philsms_sms(phone_number, message)
+    if _provider() == "iprogsms":
+        message = f"PULSO Caloocan: Your password reset code is {otp_code}. Valid for 10 minutes. Do not share it.{ref_suffix}"
+        return _send_iprogsms_sms(phone_number, message)
+    if _provider() != "semaphore":
+        return SmsSendResult(False)
+    message = f"PULSO Caloocan: Your password reset code is {{otp}}. Valid for 10 minutes. Do not share it.{ref_suffix}"
+    return _send_semaphore_sms("otp", phone_number, message, code=otp_code)
+
+
 def send_templated_sms(
     phone_number: str,
     template_name: str = "report_received",

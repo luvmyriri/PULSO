@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { 
   Search, ShieldCheck, MapPin,
   AlertTriangle, UserPlus, 
-  Calendar, Loader2
+  Calendar, Loader2, Hash, KeyRound
 } from 'lucide-react';
 import { API_BASE_URL } from '../utils/apiBase';
 import { getAuthToken } from '../utils/authSession';
@@ -154,36 +154,42 @@ export function TrackReportContent({ inSheet = false }) {
         {/* ── LOOKUP FORM ─────────────────────────────────────────────────────── */}
         <form onSubmit={handleLookupSubmit} className={inSheet ? 'native-track-sheet__form' : 'space-y-5'}>
           <div className={inSheet ? 'native-track-sheet__fields' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
-            <div>
+            <div className={inSheet ? 'native-track-sheet__field' : undefined}>
               <label htmlFor="track-ticket-id" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
                 {t('track.lookup.ticketLabel', 'Ticket ID')}
               </label>
-              <input
-                id="track-ticket-id"
-                type="text"
-                value={ticketId}
-                onChange={(e) => setTicketId(e.target.value)}
-                placeholder={inSheet ? t('track.lookup.ticketExample', 'e.g. PUL-2026-0842') : t('track.lookup.ticketPlaceholder', 'Enter ticket ID')}
-                required
-                autoCapitalize="characters" autoCorrect="off" spellCheck={false} disabled={isLoading}
-                className="min-h-12 w-full rounded-md border border-slate-400 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400 dark:focus-visible:outline-blue-300"
-              />
+              <div className={inSheet ? 'native-track-sheet__input-wrap' : undefined}>
+                {inSheet && <Hash size={17} strokeWidth={2} className="native-track-sheet__input-icon" aria-hidden="true" />}
+                <input
+                  id="track-ticket-id"
+                  type="text"
+                  value={ticketId}
+                  onChange={(e) => setTicketId(e.target.value)}
+                  placeholder={inSheet ? t('track.lookup.ticketExample', 'e.g. PUL-2026-0842') : t('track.lookup.ticketPlaceholder', 'Enter ticket ID')}
+                  required
+                  autoCapitalize="characters" autoCorrect="off" spellCheck={false} disabled={isLoading}
+                  className="min-h-12 w-full rounded-md border border-slate-400 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400 dark:focus-visible:outline-blue-300"
+                />
+              </div>
             </div>
 
-            <div>
+            <div className={inSheet ? 'native-track-sheet__field' : undefined}>
               <label htmlFor="track-token" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
                 {t('track.lookup.tokenLabel', 'Tracking code')}
               </label>
-              <input
-                id="track-token"
-                type="text"
-                required
-                value={trackingToken}
-                onChange={(e) => setTrackingToken(e.target.value)}
-                placeholder={inSheet ? t('track.lookup.tokenReceiptPlaceholder', 'Code from your receipt') : t('track.lookup.tokenPlaceholder', 'Enter tracking code')}
-                autoCapitalize="characters" autoCorrect="off" spellCheck={false} disabled={isLoading}
-                className="min-h-12 w-full rounded-md border border-slate-400 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400 dark:focus-visible:outline-blue-300"
-              />
+              <div className={inSheet ? 'native-track-sheet__input-wrap' : undefined}>
+                {inSheet && <KeyRound size={17} strokeWidth={2} className="native-track-sheet__input-icon" aria-hidden="true" />}
+                <input
+                  id="track-token"
+                  type="text"
+                  required
+                  value={trackingToken}
+                  onChange={(e) => setTrackingToken(e.target.value)}
+                  placeholder={inSheet ? t('track.lookup.tokenReceiptPlaceholder', 'Code from your receipt') : t('track.lookup.tokenPlaceholder', 'Enter tracking code')}
+                  autoCapitalize="characters" autoCorrect="off" spellCheck={false} disabled={isLoading}
+                  className="min-h-12 w-full rounded-md border border-slate-400 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400 dark:focus-visible:outline-blue-300"
+                />
+              </div>
             </div>
           </div>
 
@@ -193,7 +199,7 @@ export function TrackReportContent({ inSheet = false }) {
               disabled={isLoading || !ticketId.trim() || !trackingToken.trim()}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 text-base font-bold text-[#0b1630] hover:bg-primary-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-blue-300"
             >
-              {isLoading ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : !inSheet && <Search size={16} aria-hidden="true" />}
+              {isLoading ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
               <span>{isLoading ? t('track.lookup.searching', 'Checking…') : t('track.lookup.submitBtn', 'Track report')}</span>
             </button>
           </div>

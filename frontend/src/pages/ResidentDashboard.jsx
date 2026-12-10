@@ -2981,7 +2981,7 @@ function ResidentDashboard() {
 
                     <nav
                         data-resident-bottom-nav
-                        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-[440px] z-40 h-[64px] px-2.5 rounded-full bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/75 shadow-[0_8px_30px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] flex items-center justify-around select-none"
+                        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 min-[375px]:left-3 min-[375px]:right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-[440px] z-40 h-[62px] min-[375px]:h-[64px] px-1.5 min-[375px]:px-2.5 rounded-full bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/75 shadow-[0_8px_30px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_32px_rgba(0,0,0,0.48)] flex items-center justify-around select-none"
                         style={isNativeAndroid() ? { bottom: 'calc(0.75rem + var(--pulso-safe-bottom, 0px))' } : undefined}
                     >
                         {navItems.map((item) => {
@@ -3036,7 +3036,7 @@ function ResidentDashboard() {
                                         })}
 
                                     </div>
-                                    <span className={`text-[10px] mt-1 tracking-tight truncate max-w-[64px] ${isActive ? 'font-bold text-[#D95700] dark:text-[#FF6B00]' : 'font-medium text-[#5B6B88] dark:text-[#9AA8C7]'}`}>
+                                    <span className={`text-[9.5px] min-[375px]:text-[10px] mt-1 tracking-tight whitespace-nowrap truncate max-w-[60px] min-[375px]:max-w-[68px] ${isActive ? 'font-bold text-[#D95700] dark:text-[#FF6B00]' : 'font-medium text-[#5B6B88] dark:text-[#9AA8C7]'}`}>
                                         {item.label}
                                     </span>
                                 </button>

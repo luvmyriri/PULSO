@@ -2,12 +2,71 @@
   display: none;
 }
 
-:root { --pulso-native-nav-height: 4.25rem; }
-@media (min-width: 640px) { :root { --pulso-native-nav-height: 4.5rem; } }
-.native-dashboard-topbar { padding-top: var(--pulso-safe-top, 0px); background: var(--color-canvas); }
-.dark .native-dashboard-topbar { background: var(--color-canvas-dark); }
-[data-native-home-status-surface] {
-  position: fixed; inset: 0 0 auto; height: var(--pulso-safe-top, 0px);
-  z-index: 45; background: var(--color-canvas); pointer-events: none;
+:root {
+  --pulso-native-nav-height: 4.25rem;
 }
-.dark [data-native-home-status-surface] { background: var(--color-canvas-dark); }
+
+@media (min-width: 640px) {
+  :root {
+    --pulso-native-nav-height: 4.5rem;
+  }
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.native-dashboard-topbar {
+  padding-top: var(--pulso-safe-top, 0px);
+  background: var(--color-canvas);
+}
+
+.dark .native-dashboard-topbar {
+  background: var(--color-canvas-dark);
+}
+
+[data-native-home-status-surface] {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--pulso-safe-top, 0px);
+  z-index: 45;
+  background: var(--color-canvas);
+  pointer-events: none;
+}
+
+.dark [data-native-home-status-surface] {
+  background: var(--color-canvas-dark);
+}
+
+/* ── Global Smartphone Responsiveness (320px compact → 480px+ phablets) ──── */
+@media (max-width: 359px) {
+  :root {
+    --home-gutter: 0.875rem;
+  }
+  .pulso-login-input--app {
+    height: 46px !important;
+    font-size: 14.5px !important;
+  }
+  .pulso-login-submit--app,
+  .pulso-login-secondary-btn--app {
+    height: 48px !important;
+  }
+}
+
+@media (max-height: 680px) {
+  .native-bottom-sheet {
+    max-height: min(92dvh, calc(100dvh - var(--pulso-safe-top, 0px) - 0.5rem));
+  }
+}
+
+/* Keep hero banners compact when Android soft keyboard resizes the viewport */
+.pulso-native-keyboard-open .pulso-mobile-hero-banner {
+  min-height: 112px !important;
+  padding-bottom: 1.5rem !important;
+}
+
+.pulso-native-keyboard-open .pulso-mobile-hero-sub {
+  display: none !important;
+}

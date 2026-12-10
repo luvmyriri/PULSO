@@ -2057,7 +2057,7 @@ export default function Register() {
 
             {/* ── Native Mobile App APK Hero Banner (Matches Login: Bonifacio Monument + PULSO + Stepper) ── */}
             {isMobileAppLayout ? (
-                <header className={`relative z-10 w-full ${step === 1 ? 'shrink-0 lg:flex-1 lg:min-h-[200px] flex flex-col justify-center' : 'shrink-0'} overflow-hidden bg-[#081B2E] px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+1.15rem)] pb-10 text-center text-white`}>
+                <header className={`pulso-mobile-hero-banner relative z-10 w-full ${step === 1 ? 'shrink-0 lg:flex-1 lg:min-h-[200px] flex flex-col justify-center' : 'shrink-0'} overflow-hidden bg-[#081B2E] px-4 min-[375px]:px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+1rem)] pb-9 min-[375px]:pb-10 text-center text-white`}>
                     <img
                         src="/resident-hero/native-bonifacio-monument.webp"
                         alt=""
@@ -2257,7 +2257,7 @@ export default function Register() {
             <main
                 ref={mainScrollRef}
                 className={isMobileAppLayout
-                    ? `relative z-20 -mt-6 ${step === 1 ? 'flex-1 min-h-0 lg:flex-none lg:shrink-0' : 'flex-1 min-h-0'} w-full bg-white dark:bg-[#0D1829] rounded-t-[32px] px-5 pt-6 pb-[calc(var(--pulso-safe-bottom,env(safe-area-inset-bottom,16px))+1.25rem)] flex flex-col items-center overflow-y-auto scroll-pt-4`
+                    ? `relative z-20 -mt-6 ${step === 1 ? 'flex-1 min-h-0 lg:flex-none lg:shrink-0' : 'flex-1 min-h-0'} w-full bg-white dark:bg-[#0D1829] rounded-t-[28px] min-[375px]:rounded-t-[32px] px-4 min-[375px]:px-5 pt-5 min-[375px]:pt-6 pb-[calc(var(--pulso-safe-bottom,env(safe-area-inset-bottom,16px))+1.25rem)] flex flex-col items-center overflow-y-auto overscroll-contain scroll-pt-4`
                     : `relative z-10 w-full flex-1 flex flex-col items-center justify-start ${step === 2 ? 'px-3 sm:px-6 py-0 sm:py-3 pb-safe' : 'px-2.5 sm:px-6 py-2 sm:py-4 pb-safe'} overflow-y-auto scroll-pt-4`
                 }
             >

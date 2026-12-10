@@ -122,12 +122,19 @@ export default function ReportWizardPage() {
     }
   };
 
+  const cameFromLogin = useMemo(
+    () => new URLSearchParams(location.search).get('from') === 'login',
+    [location.search],
+  );
+
   const goToPreviousStep = () => {
     if (currentStep > 1) {
       const prev = currentStep - 1;
       setCurrentStep(prev);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setAnnouncement(`Step ${prev} of 5`);
+    } else if (cameFromLogin) {
+      navigate('/login', { replace: true });
     } else if (isNativeAndroid()) {
       navigate('/', { replace: true });
     } else {
@@ -139,7 +146,7 @@ export default function ReportWizardPage() {
 
   useAndroidBack(isHelpGuideOpen, 30, () => setIsHelpGuideOpen(false));
   useAndroidBack(isSubmitting, 10, () => {});
-  useAndroidBack(currentStep > 1, 0, goToPreviousStep);
+  useAndroidBack(currentStep > 1 || cameFromLogin, 0, goToPreviousStep);
 
   const jumpToStep = (stepNumber) => {
     if(draft.locked||pendingSubmission)return;
@@ -267,8 +274,8 @@ export default function ReportWizardPage() {
             type="button"
             onClick={goToPreviousStep}
             disabled={isSubmitting}
-            aria-label={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : 'Back to home'}
-            title={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : 'Back to home'}
+            aria-label={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : cameFromLogin ? 'Back to login' : 'Back to home'}
+            title={currentStep > 1 ? t('reportWizard.shell.back', 'Back') : cameFromLogin ? 'Back to login' : 'Back to home'}
             className="absolute left-4 sm:left-8 top-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+0.65rem)] z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-white backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b00] disabled:opacity-50"
           >
             <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
@@ -286,7 +293,7 @@ export default function ReportWizardPage() {
 
       {/* Mobile / APK Bonifacio Monument Banner + PULSO Wordmark + 5-Step Progress Bar */}
       {isMobileAppLayout ? (
-        <header className="relative z-10 w-full shrink-0 min-h-[195px] flex flex-col justify-end overflow-hidden bg-[#081B2E] px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+3.75rem)] pb-11 text-center text-white">
+        <header className="pulso-mobile-hero-banner relative z-10 w-full shrink-0 min-h-[clamp(145px,22dvh,195px)] flex flex-col justify-end overflow-hidden bg-[#081B2E] px-4 min-[375px]:px-5 pt-[calc(var(--pulso-safe-top,env(safe-area-inset-top,16px))+3.5rem)] pb-9 min-[375px]:pb-11 text-center text-white">
           <img
             src="/resident-hero/native-bonifacio-monument.webp"
             alt=""
